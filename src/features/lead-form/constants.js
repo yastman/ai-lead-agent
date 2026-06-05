@@ -4,6 +4,16 @@ export const CONTACT_METHOD_LABELS = {
   telegram: 'Telegram',
 }
 
+// Бренд «Болгарский дом» → код страны Болгарии. Используется и как подпись
+// в UI, и как источник префикса при сборке номера в E.164 (см. BUG-02/05).
+export const PHONE_COUNTRY = {
+  iso: 'BG',
+  dialCode: '+359',
+}
+
+// Реальный адрес политики конфиденциальности вместо заглушки "#" (BUG-10).
+export const PRIVACY_POLICY_URL = '/privacy-policy'
+
 export const REQUEST_PURPOSE_LABELS = {
   viewing: 'Просмотр апартаментов',
   consultation: 'Консультация',

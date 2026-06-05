@@ -1,3 +1,5 @@
+import { PRIVACY_POLICY_URL } from '../constants'
+
 export const ConsentCheckbox = ({ checked, colors, onToggle }) => (
   <div className="flex items-start space-x-3 mb-6 pl-1">
     <div
@@ -25,7 +27,9 @@ export const ConsentCheckbox = ({ checked, colors, onToggle }) => (
       Нажимая на кнопку отправить, Вы соглашаетесь на обработку <br />
       личных данных и согласны с{' '}
       <a
-        href="#"
+        href={PRIVACY_POLICY_URL}
+        target="_blank"
+        rel="noopener noreferrer"
         className="underline hover:text-white transition-colors"
         style={{
           color: colors.gold,

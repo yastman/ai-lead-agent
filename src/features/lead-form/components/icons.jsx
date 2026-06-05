@@ -36,9 +36,11 @@ export const TelegramIcon = ({ size = 20, className }) => (
   </svg>
 )
 
-export const UkraineFlag = () => (
+export const BulgariaFlag = () => (
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" className="w-6 h-4 shadow-sm">
-    <rect width="900" height="300" fill="#0057b7" />
-    <rect y="300" width="900" height="300" fill="#ffd700" />
+    <title>Флаг Болгарии</title>
+    <rect width="900" height="200" fill="#ffffff" />
+    <rect y="200" width="900" height="200" fill="#00966e" />
+    <rect y="400" width="900" height="200" fill="#d62612" />
   </svg>
 )

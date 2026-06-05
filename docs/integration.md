@@ -1,227 +1,115 @@
-# Интеграция формы с amoCRM и Telegram
+# Architecture Notes: FastAPI Lead Processing MVP
 
-## 1. Общая архитектура
-
-- **Форма (React/Vite)** отправляет `POST` на сервер (`/api/form`).
-- **Сервер** валидирует данные, сохраняет их в БД (таблица `form_submissions`) и кладёт задачу в очередь (`pending_integrations`).
-- **Интеграционный воркер** обрабатывает очередь: берет заявку, создаёт сделку в amoCRM, отправляет уведомление в Telegram, помечает заявку выполненной.
-- **Повторы и логи** обязательны, чтобы исключить потерю данных при сбоях внешних API.
+## 1. Overview
 
 ```
-Form -> Backend API -> DB -> Queue -> {amoCRM API, Telegram Bot}
+React form (Vite/Node)
+  → POST /api/leads (Vite proxy → FastAPI :8000)
+  → FastAPI Python monolith
+    → Pydantic validation
+    → Data normalization
+    → LiteLLM AI summary + classification
+    → Google Sheets append
+    → Telegram notification
+    → Structured JSON response
 ```
 
-## 2. Схема хранения данных
+The frontend posts to relative `/api/*` paths. Vite proxies these to `http://localhost:8000` in local dev. In production, configure your reverse proxy (nginx/Caddy) the same way.
 
-`form_submissions`
+## 2. Monolith Core
 
-| поле                | тип       | описание                              |
-| ------------------- | --------- | ------------------------------------- |
-| `id`                | UUID/INT  | первичный ключ                        |
-| `name`              | TEXT      | ФИО                                   |
-| `phone`             | TEXT      | телефон                               |
-| `email`             | TEXT      | e-mail                                |
-| `message`           | TEXT      | сообщение клиента                     |
-| `contact_method`    | TEXT      | `phone`, `whatsapp`, `telegram`       |
-| `status`            | TEXT      | `pending`, `synced`, `error`          |
-| `amocrm_lead_id`    | BIGINT    | ID сделки после синхронизации         |
-| `amocrm_contact_id` | BIGINT    | ID контакта (если создаём контакт)    |
-| `error_message`     | TEXT      | текст ошибки при неудачной интеграции |
-| `created_at`        | TIMESTAMP | дата поступления                      |
-| `updated_at`        | TIMESTAMP | обновление                            |
+`backend/app/services/lead_processing.py` — `LeadProcessingService`:
 
-`integration_tokens`
+1. **Normalize** — phone to E.164, email to lowercase, budget parsed to value + currency, empty source → `"unknown"`.
+2. **AI classify** — calls `LiteLLMClient.complete()` with a prompt; parses the JSON response with `AIClassification` (Pydantic); sanity-checks hot/warm/cold.
+3. **Fallback** — if AI is unavailable or returns invalid JSON, `classify_lead()` (deterministic rules) is used.
+4. **Sheets** — `GoogleSheetsClient.append_row()` writes the 19-column row per TZ §10.
+5. **Telegram** — `TelegramNotifier.send()` posts an HTML-formatted message.
+6. **Response** — returns `LeadResponse` (snake_case: `lead_id`, `request_id`, `summary`, `lead_type`, `recommended_next_step`, …).
 
-| поле            | описание                      |
-| --------------- | ----------------------------- |
-| `provider`      | `amocrm`                      |
-| `access_token`  | актуальный токен amoCRM       |
-| `refresh_token` | refresh токен                 |
-| `expires_at`    | время истечения access токена |
+## 3. Clients / Adapters
 
-## 3. Endpoint формы (пример для Node/Express)
+| Client | File | Notes |
+|---|---|---|
+| `LiteLLMClient` | `clients/litellm_client.py` | Calls `litellm.completion()`. Catches all LLM exceptions and returns `None` to trigger fallback. |
+| `GoogleSheetsClient` | `clients/google_sheets_client.py` | Service account auth (inline key or key file). `append_row()` raises `HttpError` on API failure. |
+| `TelegramNotifier` | `clients/telegram_notifier.py` | Raw `httpx` POST to Telegram Bot API. Returns `bool` — failure is logged, never re-raised. |
 
-```js
-app.post("/api/form", async (req, res) => {
-  const { name, phone, email, message, contactMethod } = req.body;
+All three clients are injected into `LeadProcessingService` — tests use fake implementations from `backend/tests/conftest.py`.
 
-  // 1. Валидация
-  // 2. INSERT в form_submissions (status='pending')
-  // 3. Добавление записи в очередь (BullMQ/RabbitMQ или простая таблица)
+## 4. Failure Behavior
 
-  res.status(202).json({ ok: true });
-});
+| Failure | Behavior |
+|---|---|
+| AI unavailable / invalid JSON | Deterministic fallback; `lead_type` still returned |
+| Google Sheets error | Logged; `sheets_updated: false` in response; demo mode skips gracefully |
+| Telegram error | Logged; `telegram_sent: false`; lead processing continues |
+| Missing API key (`/leads`) | `401 Unauthorized` |
+| No contact info | `422` on `/leads`; `204` on `/leads/draft` |
+
+## 5. Auth
+
+- `POST /leads` — requires `X-API-Key` header matching `FORM_API_KEY`.
+- `POST /leads/draft` — **unauthenticated** (beacon-compatible; `navigator.sendBeacon` cannot send custom headers).
+- `GET /health` — unauthenticated.
+
+## 6. Structured Logs
+
+`structlog` is configured in `backend/app/observability.py`. Every step in the pipeline logs structured events:
+
+```
+lead_received, lead_processed, llm_response_ok, deterministic_fallback_used,
+sheets_row_appended, sheets_append_failed, telegram_sent_ok, telegram_send_failed
 ```
 
-Воркер периодически читает записи `status='pending'`, обрабатывает интеграции и выставляет `status='synced'` или `status='error'`.
+## 7. Google Sheets Column Order (Leads!A:S — 19 columns)
 
-## 4. Подготовка amoCRM API
+| Col | Field |
+|-----|-------|
+| A | created_at |
+| B | name |
+| C | phone |
+| D | email |
+| E | company |
+| F | budget_raw |
+| G | budget_value |
+| H | budget_currency |
+| I | message |
+| J | source |
+| K | utm_source |
+| L | utm_campaign |
+| M | ai_summary |
+| N | client_need |
+| O | urgency |
+| P | lead_type |
+| Q | classification_reason |
+| R | recommended_next_step |
+| S | status |
 
-1. Зайти в аккаунт amoCRM → **Настройки → API и интеграции → Собственные интеграции**.
-2. Нажать «Добавить интеграцию» и заполнить форму:
-   - **Ссылка для перенаправления** — если нет собственного OAuth-сервера, укажите любой валидный URL (например, `https://google.com`). Для продакшн-решения здесь должен быть адрес вашего обработчика, который примет `code`.
-   - **Предоставить доступ** → включить пункт «Все», чтобы токен имел права чтения/записи во всех разделах CRM.
-   - **Название интеграции** — любое удобное (например, «Лид-форма сайта»).
-   - **Описание** — произвольное («Интеграция формы с amoCRM»).
-   - Остальные чекбоксы («Контроль дублей», «Множественные источники») для получения ключей не обязательны.
-   - Сохранить настройки (кнопка в правом верхнем углу).
-3. В списке установленных интеграций найти только что созданную, открыть её снова. Появится вкладка **Ключи и доступы**, где доступны `Client ID`, `Client Secret`, `Integration ID` и кнопка «Получить код»/«Получить токен».
-4. Получить `client_id`, `client_secret`, `redirect_uri`, `integration_id`. Запомнить домен вида `{subdomain}.amocrm.ru`.
-5. Выполнить OAuth 2.0:
-   - Сформировать ссылку авторизации: `https://{subdomain}.amocrm.ru/oauth?client_id=XXX&state=abc&mode=post_message&redirect_uri=...&response_type=code`.
-   - Авторизоваться под админом аккаунта, дать права интеграции. В `redirect_uri` придёт `code`.
-   - Обменять `code` на токены:
-     ```bash
-     curl -X POST "https://{subdomain}.amocrm.ru/oauth2/access_token" \
-       -H "Content-Type: application/json" \
-       -d '{
-         "client_id": "xxx",
-         "client_secret": "yyy",
-         "grant_type": "authorization_code",
-         "code": "zzz",
-         "redirect_uri": "https://example.com/oauth/amocrm"
-       }'
-     ```
-   - Ответ содержит `access_token`, `refresh_token`, `expires_in`. Сохранить в `integration_tokens`.
-6. Обновление токена:
-   ```bash
-   curl -X POST "https://{subdomain}.amocrm.ru/oauth2/access_token" \
-     -H "Content-Type: application/json" \
-     -d '{
-       "client_id": "xxx",
-       "client_secret": "yyy",
-       "grant_type": "refresh_token",
-       "refresh_token": "stored-refresh",
-       "redirect_uri": "https://example.com/oauth/amocrm"
-     }'
-   ```
-   Обновлять заранее (за 5–10 минут до `expires_at`) и хранить актуальную пару токенов и время истечения.
+## 8. Response Contract
 
-## 5. Создание сделки в amoCRM
-
-### Вариант A: только сделка
-
-`POST https://{subdomain}.amocrm.ru/api/v4/leads`
+`POST /leads` → 200:
 
 ```json
-[
-  {
-    "name": "Заявка с лендинга",
-    "price": 0,
-    "pipeline_id": 1234567,
-    "status_id": 23456789,
-    "responsible_user_id": 1111111,
-    "custom_fields_values": [
-      { "field_code": "UTM_SOURCE", "values": [{ "value": "landing" }] },
-      { "field_code": "UTM_MEDIUM", "values": [{ "value": "form" }] }
-    ]
-  }
-]
+{
+  "lead_id": "uuid",
+  "request_id": "uuid",
+  "summary": "...",
+  "client_need": "...",
+  "urgency": "medium",
+  "lead_type": "hot",
+  "classification_reason": "...",
+  "recommended_next_step": "...",
+  "status": "submitted",
+  "sheets_updated": true,
+  "telegram_sent": true
+}
 ```
 
-### Вариант B: сделка + контакт (рекомендуется)
-
-`POST https://{subdomain}.amocrm.ru/api/v4/leads/complex`
+`POST /leads/draft` (with contact) → 202:
 
 ```json
-[
-  {
-    "name": "Лид с сайта",
-    "_embedded": {
-      "contacts": [
-        {
-          "first_name": "Иван",
-          "custom_fields_values": [
-            {
-              "field_code": "PHONE",
-              "values": [{ "value": "+79998887766", "enum_code": "WORK" }]
-            },
-            {
-              "field_code": "EMAIL",
-              "values": [{ "value": "user@mail.com", "enum_code": "WORK" }]
-            }
-          ]
-        }
-      ]
-    },
-    "custom_fields_values": [
-      { "field_id": 55555, "values": [{ "value": "Текст сообщения клиента" }] }
-    ]
-  }
-]
+{ "lead_id": "uuid", "session_id": "...", "status": "draft_saved" }
 ```
 
-**Заголовки**: `Authorization: Bearer <access_token>`, `Content-Type: application/json`.
-
-Пайплайны и статусы можно получить через `GET https://{subdomain}.amocrm.ru/api/v4/leads/pipelines`. Список доп. полей — `GET /api/v4/leads/custom_fields`, контактные поля — `GET /api/v4/contacts/custom_fields`. Коды телефонов/email — `enum_code` (`WORK`, `MOBILE` и т.д.).
-
-При успешном ответе воркер сохраняет `lead.id` и `contact.id` в БД и фиксирует `status='synced'`.
-
-## 6. Отправка в Telegram
-
-1. Создать бота через [BotFather](https://t.me/BotFather), получить `token`.
-2. Узнать `chat_id` (например, написать боту @userinfobot).
-3. Отправка после успешного создания сделки:
-   ```bash
-   curl -X POST "https://api.telegram.org/bot<token>/sendMessage" \
-     -H "Content-Type: application/json" \
-     -d '{
-       "chat_id": 123456789,
-       "text": "Новая заявка: Иван, +7 999 888-77-66, Комментарий: ..."
-     }'
-   ```
-4. Обработать ошибки Telegram (например, слишком частые сообщения) и повторить попытку.
-
-## 7. Очередь и повторные попытки
-
-- Воркер должен ограничивать количество попыток (например, 5) с экспоненциальной задержкой.
-- При 401 от Kommo — обновить токен и повторить запрос.
-- При сетевых ошибках — логировать и оставить заявку в `pending`.
-- Для каждого шага хранить лог (таблица `integration_logs` или внешняя система).
-
-## 8. Вебхуки amoCRM (опционально)
-
-Для синхронных обновлений статусов можно включить вебхуки amoCRM:
-
-1. В настройках аккаунта → **Интеграции → Вебхуки** добавить URL.
-2. При изменении сделки/контакта amoCRM отправит POST с JSON/формой (`leads[status][0][id]=...`). Обработчик должен сверять IP/подпись, парсить данные и обновлять локальную БД.
-3. Так можно синхронизировать статусы сделок или запускать follow-up действия.
-
-## 9. Чек-лист внедрения
-
-1. Настроить сервер (Node/PHP/Python) с HTTPS.
-2. Подготовить базу и миграции (`form_submissions`, `integration_tokens`).
-3. Реализовать endpoint формы и очередь интеграций.
-4. Завести интеграцию в amoCRM, выполнить OAuth и сохранить токены.
-5. Настроить воркер: создание сделок (`/leads/complex`), обновление токенов, логирование.
-6. Подключить Telegram-уведомления.
-7. Протестировать end-to-end: тестовая форма → запись в БД → сделка в amoCRM → сообщение в Telegram.
-8. Настроить мониторинг (алерты при `status='error'`).
-
-## 10. Встроенный backend-прокси для демонстрации
-
-В проект добавлен небольшой сервер на Express (`server/index.js` как entrypoint, `server/app.js` и `server/modules/leads/*` как доменный модуль), который принимает запросы от React-формы и сам обращается к amoCRM. Что важно:
-
-- Эндпоинты:
-  - `POST /api/leads` — отправка полноценной заявки (когда пользователь нажал кнопку).
-  - `POST /api/leads/draft` — сохранение «брошенной» заявки (автосохранение или `beforeunload`).
-- Конфигурация задаётся переменными окружения (`AMO_BASE_URL`, `AMO_TOKEN`, `AMO_RESPONSIBLE_ID`). Перед публикацией используйте `.env` с актуальным amoCRM-доменом и токеном.
-- Для разработки запусти сразу frontend и backend: `npm run dev:all`. Vite проксирует все `/api/*` на локальный Express (порт 4000), поэтому браузер не знает про токен.
-
-## 11. Брошенные заявки (автосохранение)
-
-Модуль `src/features/lead-form` автоматически сохраняет заполненные поля и передаёт их в amoCRM, даже если пользователь не нажал «Отправить»:
-
-- **LocalStorage** — форма сохраняет каждое изменение и восстанавливает черновик при повторном заходе.
-- **Автосохранение** — если пользователь ввёл телефон или email и прекратил набор, через ~6 секунд срабатывает `sendDraftLead('autosave')`. На бекенде создаётся сделка с тегом «Брошенная заявка» и заметкой, где явно указано, какие поля были заполнены, а какие «не указано».
-- **beforeunload** — при закрытии вкладки отправляется `navigator.sendBeacon` на `/api/leads/draft` с reason=`beforeunload`, чтобы зафиксировать уход пользователя.
-- **Полноправная заявка** — при нажатии кнопки данные уходят на `/api/leads`, черновик очищается (localStorage, кэш подписи). На сервере создаётся обычная сделка с тегом «Лид с формы».
-- **Связывание сессий** — фронтенд генерирует `sessionId` и сохраняет выданный `leadId`. Сервер хранит соответствие и при следующих автосохранениях обновляет существующую сделку, а не создаёт новую. После финальной отправки связка сбрасывается.
-- **Автотест** — команда `npm run test:flow` поднимает прокси, отправляет черновик и финальную заявку, показывая в консоли ответы amoCRM. Удобно для быстрой демонстрации без ручного ввода.
-
-Такой сценарий удобно показать заказчику:
-
-1. Начать заполнять форму, намеренно не жать «Отправить» → в amoCRM появится сделка «Брошенная заявка» с заметкой «пользователь не нажал кнопку».
-2. Вернуться на сайт, увидеть, что поля запомнились. Нажать «Отправить» → появится полноценная сделка, черновик исчезнет.
-
-> ⚠️ Все токены в репозитории предназначены только для демонстрации. Перед деплоем вынеси их в `.env`, удали из истории и сгенерируй новые в amoCRM.
+`POST /leads/draft` (no contact) → 204 No Content.
