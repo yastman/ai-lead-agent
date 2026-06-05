@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react'
-import { UkraineFlag } from './icons'
+import { PHONE_COUNTRY } from '../constants'
+import { BulgariaFlag } from './icons'
 
 export const PhoneInput = ({ value, error, colors, onChange }) => (
   <div className="relative">
@@ -8,8 +9,8 @@ export const PhoneInput = ({ value, error, colors, onChange }) => (
       style={{ borderColor: error ? colors.error : colors.inputBorder }}
     >
       <div className="flex items-center space-x-2 pb-2.5 pr-3 cursor-pointer">
-        <UkraineFlag />
-        <span className="text-white text-[15px] font-medium">+380</span>
+        <BulgariaFlag />
+        <span className="text-white text-[15px] font-medium">{PHONE_COUNTRY.dialCode}</span>
         <ChevronDown size={14} className="text-gray-400 mt-0.5" />
       </div>
       <input

@@ -1,0 +1,14 @@
+{
+  "name": "Ivan Petrenko",
+  "phone": "+38 (067) 123-45-67",
+  "email": "IVAN@example.com",
+  "company": "ABC Logistics",
+  "budget": "3000 USD",
+  "message": "Need automation for lead processing from the site and integration with CRM. Also want Telegram notifications for managers.",
+  "source": "landing_page",
+  "utm_source": "facebook",
+  "utm_campaign": "ai_automation_test",
+  "contact_method": "telegram",
+  "request_purpose": "consultation",
+  "session_id": "example-session-id"
+}

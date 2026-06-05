@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 const apiProxy = {
-  target: 'http://localhost:4000',
+  target: 'http://localhost:8000',
   changeOrigin: true,
 }
 

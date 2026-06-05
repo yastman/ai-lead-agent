@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { saveDraftLead, sendDraftBeacon, submitLead } from '../api/leadApi'
 import { EMPTY_FORM_DATA, STORAGE_KEYS } from '../constants'
+import { buildE164Phone, isValidEmail } from '../utils'
 import { useLeadSession } from './useLeadSession'
 
 const CONTACT_ERROR = 'Укажите телефон или e-mail, чтобы мы могли связаться с вами.'
+const EMAIL_ERROR = 'Введите корректный e-mail, например name@example.com.'
+const IS_DEV = Boolean(import.meta.env?.DEV)
 
 const readSavedDraft = () => {
   if (typeof window === 'undefined') return null
@@ -19,10 +22,12 @@ const readSavedDraft = () => {
 }
 
 export const useLeadForm = () => {
-  const savedDraft = readSavedDraft()
+  // Ленивая инициализация: черновик читается из localStorage один раз,
+  // а не на каждый рендер (BUG-14).
+  const [savedDraft] = useState(readSavedDraft)
   const [isChecked, setIsChecked] = useState(true)
   const [contactMethod, setContactMethod] = useState(savedDraft?.contactMethod || 'phone')
-  const [requestPurpose, setRequestPurpose] = useState('consultation')
+  const [requestPurpose, setRequestPurpose] = useState(savedDraft?.requestPurpose || 'consultation')
   const [formData, setFormData] = useState(savedDraft?.formData || EMPTY_FORM_DATA)
   const [errors, setErrors] = useState({})
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -34,12 +39,18 @@ export const useLeadForm = () => {
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    window.localStorage.setItem(STORAGE_KEYS.draft, JSON.stringify({ formData, contactMethod }))
-  }, [formData, contactMethod])
+    // Сохраняем в черновик и цель обращения (BUG-08).
+    window.localStorage.setItem(
+      STORAGE_KEYS.draft,
+      JSON.stringify({ formData, contactMethod, requestPurpose }),
+    )
+  }, [formData, contactMethod, requestPurpose])
 
   const reportDebug = useCallback((label, data) => {
-    const normalized = typeof data === 'string' ? data : JSON.stringify(data, null, 2)
     console.error(`[lead-form] ${label}`, data)
+    // Внутренние детали показываем в UI только в dev-режиме (BUG-11).
+    if (!IS_DEV) return
+    const normalized = typeof data === 'string' ? data : JSON.stringify(data, null, 2)
     setDebugInfo(`${label}:\n${normalized}`)
   }, [])
 
@@ -51,6 +62,8 @@ export const useLeadForm = () => {
   const buildPayload = useCallback(
     (extra = {}) => ({
       ...formData,
+      // В CRM уходит телефон с кодом страны бренда, а не «сырые» цифры (BUG-02).
+      phone: buildE164Phone(formData.phone),
       contactMethod,
       requestPurpose,
       sessionId: sessionInfo.sessionId,
@@ -97,7 +110,8 @@ export const useLeadForm = () => {
         const result = await saveDraftLead(payload)
         draftSignatureRef.current = bodyString
         setDraftStatus(`Брошенная заявка отправлена (${reason})`)
-        if (result?.leadId || result?.sessionId) {
+        // API returns snake_case fields (lead_id, session_id) — see Response Contract.
+        if (result?.lead_id || result?.leadId || result?.session_id || result?.sessionId) {
           applySessionUpdate(result)
         }
       } catch (error) {
@@ -135,6 +149,12 @@ export const useLeadForm = () => {
       return
     }
 
+    // Проверяем формат e-mail, если он указан (BUG-07).
+    if (formData.email.trim() && !isValidEmail(formData.email)) {
+      setErrors((prev) => ({ ...prev, email: EMAIL_ERROR }))
+      return
+    }
+
     if (!isChecked) {
       setSubmissionStatus({
         type: 'error',
@@ -146,12 +166,13 @@ export const useLeadForm = () => {
     setIsSubmitting(true)
     try {
       const result = await submitLead(buildPayload())
-      if (result?.leadId) {
+      // API returns snake_case fields (lead_id, session_id) — see Response Contract.
+      if (result?.lead_id ?? result?.leadId) {
         applySessionUpdate(result)
       }
       setSubmissionStatus({
         type: 'success',
-        message: 'Заявка отправлена в amoCRM. Мы скоро свяжемся с вами!',
+        message: 'Заявка отправлена. Мы скоро свяжемся с вами!',
       })
       setFormData(EMPTY_FORM_DATA)
       setErrors({})

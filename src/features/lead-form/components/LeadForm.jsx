@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import { useState } from 'react'
 import { FORM_COLORS, REQUEST_PURPOSE_OPTIONS } from '../constants'
 import { useLeadForm } from '../hooks/useLeadForm'
 import { ConsentCheckbox } from './ConsentCheckbox'
@@ -8,6 +9,7 @@ import { PhoneInput } from './PhoneInput'
 import { RequestPurposeSelector } from './RequestPurposeSelector'
 
 export const LeadForm = () => {
+  const [isOpen, setIsOpen] = useState(true)
   const {
     isChecked,
     setIsChecked,
@@ -26,6 +28,8 @@ export const LeadForm = () => {
   } = useLeadForm()
 
   const colors = FORM_COLORS
+
+  if (!isOpen) return null
 
   return (
     <>
@@ -64,6 +68,8 @@ export const LeadForm = () => {
               </h2>
               <button
                 type="button"
+                onClick={() => setIsOpen(false)}
+                aria-label="Закрыть форму"
                 className="text-gray-400 hover:text-white transition-colors cursor-pointer"
               >
                 <X size={24} strokeWidth={1.5} />
@@ -152,7 +158,7 @@ export const LeadForm = () => {
                     value={formData.message}
                     onChange={handleInputChange}
                     rows={4}
-                    placeholder="Интересуюсь покупкой / продажей недвижимости в США. Напишите удобное время, и наш агент свяжется с вами. Опишите ваши пожелания: количество комнат и санузлов, площадь, цена, предпочтения по инфраструктуре и др."
+                    placeholder="Интересуюсь покупкой / продажей недвижимости в Болгарии. Напишите удобное время, и наш агент свяжется с вами. Опишите ваши пожелания: количество комнат и санузлов, площадь, цена, предпочтения по инфраструктуре и др."
                     className="w-full bg-transparent border-b text-white placeholder-gray-400 text-[13px] leading-[1.6] py-1 focus:outline-none focus:border-white transition-colors resize-none font-light block"
                     style={{ borderColor: colors.inputBorder }}
                   ></textarea>

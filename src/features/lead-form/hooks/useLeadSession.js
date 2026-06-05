@@ -45,8 +45,12 @@ export const useLeadSession = () => {
 
   const applySessionUpdate = useCallback((incoming = {}) => {
     setSessionInfo((prev) => ({
-      sessionId: incoming.sessionId || prev.sessionId || generateSessionId(),
-      leadId: incoming.leadId !== undefined ? incoming.leadId : (prev.leadId ?? null),
+      // API now returns snake_case (lead_id, session_id) per Response Contract.
+      sessionId: incoming.session_id || incoming.sessionId || prev.sessionId || generateSessionId(),
+      leadId:
+        (incoming.lead_id ?? incoming.leadId) !== undefined
+          ? (incoming.lead_id ?? incoming.leadId)
+          : (prev.leadId ?? null),
     }))
   }, [])
 

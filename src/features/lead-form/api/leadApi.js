@@ -3,12 +3,20 @@ const API_ENDPOINTS = {
   draft: '/api/leads/draft',
 }
 
-const postLead = async (endpoint, payload, { keepalive = false } = {}) => {
+// X-API-Key is required for POST /leads (not for /leads/draft — beacon-compatible).
+// In local dev the key is proxied through Vite; in production set VITE_FORM_API_KEY.
+const getApiKey = () => import.meta.env?.VITE_FORM_API_KEY || ''
+
+const postLead = async (endpoint, payload, { keepalive = false, withApiKey = false } = {}) => {
+  const headers = { 'Content-Type': 'application/json' }
+  if (withApiKey) {
+    const key = getApiKey()
+    if (key) headers['X-API-Key'] = key
+  }
+
   const response = await fetch(endpoint, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers,
     body: JSON.stringify(payload),
     keepalive,
   })
@@ -24,7 +32,7 @@ const postLead = async (endpoint, payload, { keepalive = false } = {}) => {
   return responseBody
 }
 
-export const submitLead = (payload) => postLead(API_ENDPOINTS.submit, payload)
+export const submitLead = (payload) => postLead(API_ENDPOINTS.submit, payload, { withApiKey: true })
 
 export const saveDraftLead = (payload, options) => postLead(API_ENDPOINTS.draft, payload, options)
 
