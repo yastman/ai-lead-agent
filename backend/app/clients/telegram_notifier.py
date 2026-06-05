@@ -22,6 +22,21 @@ class TelegramNotifier:
         self.bot_token = bot_token
         self.chat_id = chat_id
         self.timeout = timeout
+        # Reused across requests for connection pooling. HTTPX recommends a
+        # single long-lived client over per-request instances. Created lazily
+        # so the object can be built outside a running event loop.
+        self._client: httpx.AsyncClient | None = None
+
+    def _get_client(self) -> httpx.AsyncClient:
+        if self._client is None or self._client.is_closed:
+            self._client = httpx.AsyncClient(timeout=self.timeout)
+        return self._client
+
+    async def aclose(self) -> None:
+        """Close the pooled HTTP client. Call on application shutdown."""
+        if self._client is not None and not self._client.is_closed:
+            await self._client.aclose()
+        self._client = None
 
     def _build_message(self, data: dict) -> str:
         lead_type = data.get("lead_type", "").upper()
@@ -53,8 +68,12 @@ class TelegramNotifier:
             f"📍 <b>Source:</b>\n{source} | {utm_source} | {utm_campaign}"
         )
 
-    def send(self, data: dict) -> bool:
-        """Send notification. Returns True on success, False on failure (non-blocking)."""
+    async def send(self, data: dict) -> bool:
+        """Send notification. Returns True on success, False on failure (non-blocking).
+
+        Uses a reused ``httpx.AsyncClient`` so the FastAPI event loop is not
+        blocked and connections are pooled across requests.
+        """
         if not self.bot_token or not self.chat_id:
             logger.warning("telegram_not_configured")
             return False
@@ -66,11 +85,11 @@ class TelegramNotifier:
 
         url = _BASE_URL.format(token=self.bot_token)
         try:
-            with httpx.Client(timeout=self.timeout) as client:
-                response = client.post(
-                    url,
-                    json={"chat_id": self.chat_id, "text": text, "parse_mode": "HTML"},
-                )
+            client = self._get_client()
+            response = await client.post(
+                url,
+                json={"chat_id": self.chat_id, "text": text, "parse_mode": "HTML"},
+            )
 
             body = response.json()
             if not response.is_success or not body.get("ok"):

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import anyio
 import structlog
 
 logger = structlog.get_logger(__name__)
@@ -26,6 +27,11 @@ class GoogleSheetsClient:
         self._private_key = private_key
         self._key_file = key_file
         self._service: Any = None  # built lazily
+        # google-api-python-client is built on httplib2, which is NOT
+        # thread-safe. Since append_row offloads the blocking call to a worker
+        # thread, serialize writes through a lock so the shared service object
+        # is never used by two threads concurrently.
+        self._lock = anyio.Lock()
 
     def _build_service(self) -> Any:
         if self._service is not None:
@@ -57,12 +63,21 @@ class GoogleSheetsClient:
         self._service = build("sheets", "v4", credentials=creds)
         return self._service
 
-    def append_row(self, row: list[Any]) -> dict[str, Any]:
+    async def append_row(self, row: list[Any]) -> dict[str, Any]:
         """Append a single row to the configured sheet range.
+
+        The Google API client is synchronous and has no async transport, so the
+        blocking ``.execute()`` call is offloaded to a worker thread via
+        ``anyio.to_thread.run_sync``. This keeps the FastAPI event loop free
+        while still exposing a uniform ``await``-able interface.
 
         Returns the API response dict with ``updates`` key on success.
         Raises ``googleapiclient.errors.HttpError`` on API failures.
         """
+        async with self._lock:
+            return await anyio.to_thread.run_sync(self._append_row_sync, row)
+
+    def _append_row_sync(self, row: list[Any]) -> dict[str, Any]:
         service = self._build_service()
         result = (
             service.spreadsheets()

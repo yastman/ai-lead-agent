@@ -37,7 +37,7 @@ class FakeLiteLLMClient(LiteLLMClient):
         }
         self.calls: list[list[dict]] = []
 
-    def complete(self, messages: list[dict[str, str]]) -> dict[str, Any] | None:
+    async def complete(self, messages: list[dict[str, str]]) -> dict[str, Any] | None:
         self.calls.append(messages)
         return self.return_value
 
@@ -55,7 +55,7 @@ class FakeGoogleSheetsClient(GoogleSheetsClient):
     def _build_service(self) -> Any:
         return None  # not used
 
-    def append_row(self, row: list[Any]) -> dict[str, Any]:
+    async def append_row(self, row: list[Any]) -> dict[str, Any]:
         if self.should_raise:
             raise self.should_raise
         self.appended_rows.append(row)
@@ -72,7 +72,7 @@ class FakeTelegramNotifier(TelegramNotifier):
         self.sent_messages: list[dict] = []
         self.should_fail: bool = False
 
-    def send(self, data: dict) -> bool:
+    async def send(self, data: dict) -> bool:
         if self.should_fail:
             return False
         self.sent_messages.append(data)

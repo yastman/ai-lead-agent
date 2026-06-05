@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -56,11 +57,15 @@ class LeadProcessingService:
         sheets_client: GoogleSheetsClient,
         telegram_notifier: TelegramNotifier,
         demo_mode: bool = True,
+        draft_notify_throttle_seconds: float = 600.0,
     ) -> None:
         self._llm = llm_client
         self._sheets = sheets_client
         self._telegram = telegram_notifier
         self._demo_mode = demo_mode
+        # Dedup autosave/beforeunload drafts so we don't spam Telegram on every
+        # keystroke-triggered save (one notification per session per window).
+        self._draft_throttle = _DraftThrottle(draft_notify_throttle_seconds)
 
     # ------------------------------------------------------------------
     # Public API
@@ -78,10 +83,10 @@ class LeadProcessingService:
         normalized = self._normalize(payload)
 
         # 2. AI classification (with fallback)
-        classification = self._classify(normalized)
+        classification = await self._classify(normalized)
 
         # 3. Google Sheets
-        sheets_updated = self._append_to_sheets(
+        sheets_updated = await self._append_to_sheets(
             lead_id=lead_id,
             created_at=created_at,
             normalized=normalized,
@@ -89,7 +94,7 @@ class LeadProcessingService:
         )
 
         # 4. Telegram notification
-        telegram_sent = self._notify_telegram(
+        telegram_sent = await self._notify_telegram(
             normalized=normalized,
             classification=classification,
         )
@@ -140,25 +145,30 @@ class LeadProcessingService:
             name=normalized.get("name", ""),
         )
 
-        # Notify Telegram for draft/abandoned leads
-        self._notify_telegram(
-            normalized=normalized,
-            classification=_ClassificationData(
-                lead_type=fallback_cls.lead_type,
-                summary=build_fallback_summary(
-                    normalized.get("name", ""),
-                    normalized.get("message", ""),
-                    fallback_cls.lead_type,
+        # Notify Telegram for draft/abandoned leads — but only once per session
+        # within the throttle window, so autosave/beforeunload don't spam.
+        telegram_sent = False
+        if self._draft_throttle.allow(session_id):
+            telegram_sent = await self._notify_telegram(
+                normalized=normalized,
+                classification=_ClassificationData(
+                    lead_type=fallback_cls.lead_type,
+                    summary=build_fallback_summary(
+                        normalized.get("name", ""),
+                        normalized.get("message", ""),
+                        fallback_cls.lead_type,
+                    ),
+                    client_need="",
+                    urgency="medium",
+                    classification_reason=fallback_cls.classification_reason,
+                    recommended_next_step=fallback_cls.recommended_next_step,
                 ),
-                client_need="",
-                urgency="medium",
-                classification_reason=fallback_cls.classification_reason,
-                recommended_next_step=fallback_cls.recommended_next_step,
-            ),
-            is_draft=True,
-        )
+                is_draft=True,
+            )
+        else:
+            log.info("draft_telegram_throttled", session_id=session_id)
 
-        log.info("draft_processed")
+        log.info("draft_processed", telegram_sent=telegram_sent)
         return DraftLeadResponse(
             lead_id=lead_id, session_id=session_id, status="draft_saved"
         )
@@ -186,7 +196,7 @@ class LeadProcessingService:
             "request_purpose": payload.request_purpose,
         }
 
-    def _classify(self, normalized: dict[str, Any]) -> _ClassificationData:
+    async def _classify(self, normalized: dict[str, Any]) -> _ClassificationData:
         """Try AI classification first; fall back to deterministic rules."""
         has_budget = normalized.get("budget_value") is not None
         has_contact = bool(normalized.get("phone") or normalized.get("email"))
@@ -201,7 +211,7 @@ class LeadProcessingService:
             message=normalized.get("message", ""),
             source=normalized.get("source", ""),
         )
-        raw = self._llm.complete([{"role": "user", "content": prompt}])
+        raw = await self._llm.complete([{"role": "user", "content": prompt}])
 
         if raw is not None:
             try:
@@ -244,7 +254,7 @@ class LeadProcessingService:
             recommended_next_step=fallback.recommended_next_step,
         )
 
-    def _append_to_sheets(
+    async def _append_to_sheets(
         self,
         *,
         lead_id: str,
@@ -284,13 +294,13 @@ class LeadProcessingService:
             return False
 
         try:
-            self._sheets.append_row(row)
+            await self._sheets.append_row(row)
             return True
         except Exception as exc:
             logger.error("sheets_append_failed", error=str(exc), lead_id=lead_id)
             return False
 
-    def _notify_telegram(
+    async def _notify_telegram(
         self,
         *,
         normalized: dict[str, Any],
@@ -305,7 +315,7 @@ class LeadProcessingService:
             "lead_type": f"{'DRAFT ' if is_draft else ''}{classification.lead_type}",
             "recommended_next_step": classification.recommended_next_step,
         }
-        return self._telegram.send(notification_data)
+        return await self._telegram.send(notification_data)
 
 
 class _ClassificationData:
@@ -327,3 +337,34 @@ class _ClassificationData:
         self.lead_type = lead_type
         self.classification_reason = classification_reason
         self.recommended_next_step = recommended_next_step
+
+
+class _DraftThrottle:
+    """In-memory per-session throttle for draft Telegram notifications.
+
+    Drafts are saved on every autosave tick and on ``beforeunload``; without
+    throttling that would fire a Telegram message per keystroke-batch. This
+    keeps a single notification per session within ``ttl_seconds``.
+
+    Single-process / in-memory by design (MVP monolith). A TTL value of ``0``
+    (or negative) disables throttling entirely.
+    """
+
+    def __init__(self, ttl_seconds: float) -> None:
+        self._ttl = ttl_seconds
+        self._last_sent: dict[str, float] = {}
+
+    def allow(self, key: str, *, now: float | None = None) -> bool:
+        """Return True if a notification may be sent for ``key`` right now."""
+        if self._ttl <= 0:
+            return True
+        current = time.monotonic() if now is None else now
+        # Purge expired entries to keep the map bounded.
+        self._last_sent = {
+            k: ts for k, ts in self._last_sent.items() if current - ts < self._ttl
+        }
+        last = self._last_sent.get(key)
+        if last is not None and (current - last) < self._ttl:
+            return False
+        self._last_sent[key] = current
+        return True

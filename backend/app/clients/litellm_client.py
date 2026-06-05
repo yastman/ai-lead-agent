@@ -16,8 +16,12 @@ class LiteLLMClient:
         self.api_key = api_key
         self.timeout = timeout
 
-    def complete(self, messages: list[dict[str, str]]) -> dict[str, Any] | None:
-        """Call LiteLLM and return parsed JSON dict, or None on any failure."""
+    async def complete(self, messages: list[dict[str, str]]) -> dict[str, Any] | None:
+        """Call LiteLLM and return parsed JSON dict, or None on any failure.
+
+        Uses the native async entrypoint (``litellm.acompletion``) so the
+        FastAPI event loop is never blocked while waiting on the provider.
+        """
         try:
             import litellm  # imported lazily so tests can mock at module level
 
@@ -30,7 +34,7 @@ class LiteLLMClient:
             if self.api_key:
                 kwargs["api_key"] = self.api_key
 
-            response = litellm.completion(**kwargs)
+            response = await litellm.acompletion(**kwargs)
             content = response.choices[0].message.content  # OpenAI-shaped
             parsed = json.loads(content)
             logger.info("llm_response_ok", model=self.model)

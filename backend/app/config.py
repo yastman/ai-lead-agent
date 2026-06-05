@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     # Server
     fastapi_port: int = 8000
     demo_mode: bool = True
+    # Per-session throttle window for draft Telegram notifications (seconds).
+    # Set to 0 to notify on every draft save.
+    draft_notify_throttle_seconds: float = 600.0
 
     # Auth
     form_api_key: str = "change-me"

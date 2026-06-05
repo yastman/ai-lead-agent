@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from backend.app.config import Settings, get_settings
@@ -42,11 +44,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     configure_logging()
 
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        # Startup: SDK clients connect lazily on first use.
+        yield
+        # Shutdown: close pooled HTTP connections held by adapters.
+        await telegram_notifier.aclose()
+
     app = FastAPI(
         title="Bolgarsky Dom — Lead Processing API",
         version="1.0.0",
         docs_url="/docs",
         redoc_url="/redoc",
+        lifespan=lifespan,
     )
 
     # Exception handlers
@@ -79,6 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         sheets_client=sheets_client,
         telegram_notifier=telegram_notifier,
         demo_mode=settings.demo_mode,
+        draft_notify_throttle_seconds=settings.draft_notify_throttle_seconds,
     )
 
     # Routes
