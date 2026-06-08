@@ -10,7 +10,7 @@ dependencies = [
     "python-dotenv==1.1.0",
     "httpx==0.28.1",
     "litellm==1.72.6",
-    "google-api-python-client==2.171.0",
+    "google-api-python-client==2.197.0",
     "google-auth==2.40.3",
     "structlog==25.3.0",
 ]
