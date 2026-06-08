@@ -4,7 +4,7 @@ import { EMPTY_FORM_DATA, STORAGE_KEYS } from '../constants'
 import { buildE164Phone, isValidEmail } from '../utils'
 import { useLeadSession } from './useLeadSession'
 
-const CONTACT_ERROR = 'Вкажіть телефон або e-mail, щоб ми могли з вами зв\'язатися.'
+const CONTACT_ERROR = "Вкажіть телефон або e-mail, щоб ми могли з вами зв'язатися."
 const EMAIL_ERROR = 'Введіть коректний e-mail, наприклад name@example.com.'
 const IS_DEV = Boolean(import.meta.env?.DEV)
 
@@ -55,9 +55,10 @@ export const useLeadForm = () => {
 
   const buildPayload = useCallback(
     (extra = {}) => {
-      const params = typeof window !== 'undefined'
-        ? new URLSearchParams(window.location.search)
-        : new URLSearchParams()
+      const params =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search)
+          : new URLSearchParams()
       return {
         ...formData,
         phone: buildE164Phone(formData.phone),
@@ -172,7 +173,7 @@ export const useLeadForm = () => {
       }
       setSubmissionStatus({
         type: 'success',
-        message: 'Заявку надіслано. Ми незабаром зв\'яжемося з вами!',
+        message: "Заявку надіслано. Ми незабаром зв'яжемося з вами!",
       })
       setFormData(EMPTY_FORM_DATA)
       setErrors({})
@@ -188,7 +189,7 @@ export const useLeadForm = () => {
         type: 'error',
         message:
           error.message ||
-          'Не вдалося надіслати заявку. Спробуйте ще раз або зв\'яжіться з нами іншим способом.',
+          "Не вдалося надіслати заявку. Спробуйте ще раз або зв'яжіться з нами іншим способом.",
       })
     } finally {
       setIsSubmitting(false)

@@ -33,7 +33,7 @@ describe('LeadForm', () => {
     render(<App />)
 
     expect(screen.getByText('Швидка консультація')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('Ваше ім\'я')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText("Ваше ім'я")).toBeInTheDocument()
     expect(screen.getByPlaceholderText('E-mail')).toBeInTheDocument()
     expect(document.querySelector('input[name="phone"]')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /надіслати/i }).length).toBeGreaterThanOrEqual(1)

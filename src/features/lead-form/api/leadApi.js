@@ -23,9 +23,12 @@ const postLead = async (endpoint, payload, { keepalive = false, withApiKey = fal
 
   const responseBody = await response.json().catch(() => null)
   if (!response.ok) {
-    const detail = responseBody?.message
-      || (Array.isArray(responseBody?.detail) ? responseBody.detail.map(e => e.msg).join(', ') : responseBody?.detail)
-      || 'Запрос отклонён сервером.'
+    const detail =
+      responseBody?.message ||
+      (Array.isArray(responseBody?.detail)
+        ? responseBody.detail.map((e) => e.msg).join(', ')
+        : responseBody?.detail) ||
+      'Запрос отклонён сервером.'
     const error = new Error(detail)
     error.response = { status: response.status, body: responseBody }
     throw error
