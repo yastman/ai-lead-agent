@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     fastapi_port: int = 8000
     demo_mode: bool = True
 
+    # CORS — comma-separated list of allowed origins ("*" = allow all)
+    cors_origins: str = "*"
+
     # Auth
     form_api_key: str = "change-me"
 
@@ -29,7 +32,7 @@ class Settings(BaseSettings):
 
     # Google Sheets
     google_sheets_spreadsheet_id: str = ""
-    google_sheets_range: str = "Leads!A:S"
+    google_sheets_range: str = "Leads!A:U"
     google_service_account_email: str = ""
     # PEM key stored with literal \n on one line; un-escaped at load time.
     google_private_key: str = ""
@@ -47,6 +50,11 @@ class Settings(BaseSettings):
         if isinstance(v, str):
             return v.replace("\\n", "\n")
         return v
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """Parse the comma-separated ``cors_origins`` setting into a list."""
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
 
 @lru_cache(maxsize=1)

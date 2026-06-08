@@ -25,27 +25,30 @@ class TelegramNotifier:
 
     def _build_message(self, data: dict) -> str:
         lead_type = data.get("lead_type", "").upper()
-        urgency = data.get("urgency", "").upper()
-        _escape(data.get("budget_raw", "—"))
+
         name = _escape(data.get("name", "—"))
         company = _escape(data.get("company", "—"))
         phone = _escape(data.get("phone", "—"))
         email = _escape(data.get("email", "—"))
         summary = _escape(data.get("summary", "—"))
         next_step = _escape(data.get("recommended_next_step", "—"))
-        _escape(data.get("source", "—"))
-        _escape(data.get("utm_source", "—"))
-        _escape(data.get("utm_campaign", "—"))
+        budget = _escape(data.get("budget_raw", ""))
 
         lead_number = data.get("lead_number", 0)
         number_str = f" #{lead_number}" if lead_number else ""
         is_draft = "DRAFT" in lead_type
 
-        type_icon = {"HOT": "🔥", "WARM": "🌤", "COLD": "❄️"}.get(lead_type.replace("DRAFT ", ""), "📋")
-        type_ua = {"HOT": "ГАРЯЧИЙ", "WARM": "ТЕПЛИЙ", "COLD": "ХОЛОДНИЙ"}.get(lead_type.replace("DRAFT ", ""), lead_type)
-        {"LOW": "НИЗЬКА", "MEDIUM": "СЕРЕДНЯ", "HIGH": "ВИСОКА"}.get(urgency, urgency)
+        base_type = lead_type.replace("DRAFT ", "")
+        type_icon = {"HOT": "🔥", "WARM": "🌤", "COLD": "❄️"}.get(base_type, "📋")
+        type_ua = {"HOT": "ГАРЯЧИЙ", "WARM": "ТЕПЛИЙ", "COLD": "ХОЛОДНИЙ"}.get(
+            base_type, lead_type
+        )
 
-        header = f"🔔 <b>Незавершена заявка{number_str}</b> — {type_icon} {type_ua}" if is_draft else f"🆕 <b>Заявка{number_str}</b> — {type_icon} {type_ua}"
+        header = (
+            f"🔔 <b>Незавершена заявка{number_str}</b> — {type_icon} {type_ua}"
+            if is_draft
+            else f"🆕 <b>Заявка{number_str}</b> — {type_icon} {type_ua}"
+        )
 
         msg = (
             f"{header}\n\n"
@@ -55,6 +58,8 @@ class TelegramNotifier:
         )
         if company and company != "—":
             msg += f"🏢 {company}\n"
+        if budget:
+            msg += f"💰 {budget}\n"
         if summary and summary != "—":
             msg += f"\n💬 {summary}\n"
         if next_step and next_step != "—" and not is_draft:

@@ -17,7 +17,7 @@ React форма → POST /leads → 202 миттєво
 | UI | React 19 + Vite + Tailwind CSS + react-phone-input-2 |
 | Backend | FastAPI + Python 3.12 + Pydantic v2 |
 | AI | LiteLLM → Cerebras GLM-4.7 (або OpenAI / Claude / Gemini) |
-| Persistence | Google Sheets (18 колонок) |
+| Persistence | Google Sheets (21 колонка) |
 | Notifications | Telegram Bot API |
 | Async | anyio + FastAPI BackgroundTasks |
 | Logs | structlog |
@@ -135,7 +135,7 @@ AI-summary, Google Sheets і Telegram виконуються у фоні піс�
    GOOGLE_SERVICE_ACCOUNT_KEY_FILE=<шлях до JSON>
    ```
 
-Таблиця заповнюється **18 колонками**: №, Дата/час, Ім'я, Телефон, Email, Компанія, Бюджет, Повідомлення, Джерело, UTM Source, UTM Campaign, AI Резюме, Потреба клієнта, Терміновість, Тип ліда, Причина класифікації, Наступний крок, Статус.
+Таблиця заповнюється **21 колонкою** (`Leads!A:U`): №, Дата/час, Ім'я, Телефон, Email, Компанія, Бюджет (текст), Бюджет (число), Валюта, Повідомлення, Джерело, UTM Source, UTM Campaign, UTM Medium, AI Резюме, Потреба клієнта, Терміновість, Тип ліда, Причина класифікації, Наступний крок, Статус.
 
 ## Telegram
 

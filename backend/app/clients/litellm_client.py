@@ -18,26 +18,47 @@ class LiteLLMClient:
         self.timeout = timeout
 
     async def complete(self, messages: list[dict[str, str]]) -> dict[str, Any] | None:
-        """Call LiteLLM (async) and return parsed JSON dict, or None on any failure."""
+        """Call LiteLLM (async) and return parsed JSON dict, or None on any failure.
+
+        First attempt requests a JSON object via ``response_format``. Some providers
+        (e.g. certain Anthropic/Gemini routes) reject that parameter, so on failure we
+        retry once without it before giving up and triggering the deterministic fallback.
+        """
+        content = await self._call(messages, use_response_format=True)
+        if content is None:
+            content = await self._call(messages, use_response_format=False)
+        if content is None:
+            return None
+
+        try:
+            parsed = json.loads(content)
+        except json.JSONDecodeError as exc:
+            logger.warning("llm_invalid_json", error=str(exc))
+            return None
+
+        logger.info("llm_response_ok", model=self.model)
+        return parsed
+
+    async def _call(
+        self, messages: list[dict[str, str]], *, use_response_format: bool
+    ) -> str | None:
+        """Single LiteLLM call. Returns the raw message content or None on error."""
         try:
             kwargs: dict[str, Any] = {
                 "model": self.model,
                 "messages": messages,
-                "response_format": {"type": "json_object"},
                 "timeout": self.timeout,
             }
+            if use_response_format:
+                kwargs["response_format"] = {"type": "json_object"}
             if self.api_key:
                 kwargs["api_key"] = self.api_key
 
             response = await litellm.acompletion(**kwargs)
-            content = response.choices[0].message.content  # OpenAI-shaped
-            parsed = json.loads(content)
-            logger.info("llm_response_ok", model=self.model)
-            return parsed
-        except json.JSONDecodeError as exc:
-            logger.warning("llm_invalid_json", error=str(exc))
-            return None
+            return response.choices[0].message.content  # OpenAI-shaped
         except Exception as exc:
             # litellm maps all provider errors to OpenAI-style exceptions
-            logger.warning("llm_unavailable", error=str(exc))
+            logger.warning(
+                "llm_unavailable", error=str(exc), response_format=use_response_format
+            )
             return None

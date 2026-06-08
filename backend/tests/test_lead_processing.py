@@ -40,7 +40,10 @@ async def test_happy_path_calls_all_fakes(
     # Sheets received one row
     assert len(fake_sheets.appended_rows) == 1
     row = fake_sheets.appended_rows[0]
-    assert len(row) == 18  # exactly 19 columns
+    assert len(row) == 21  # exactly 21 columns (Leads!A:U)
+    # New structured budget + utm_medium columns are persisted
+    assert row[7] == 3000.0  # budget_value
+    assert row[8] == "USD"  # budget_currency
 
     # Telegram was notified
     assert len(fake_telegram.sent_messages) == 1

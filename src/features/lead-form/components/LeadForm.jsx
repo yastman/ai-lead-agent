@@ -5,6 +5,7 @@ import { useLeadForm } from '../hooks/useLeadForm'
 import { ConsentCheckbox } from './ConsentCheckbox'
 import { FormStatus } from './FormStatus'
 import { PhoneInput } from './PhoneInput'
+import { TextField } from './TextField'
 
 export const LeadForm = () => {
   const [isOpen, setIsOpen] = useState(true)
@@ -104,37 +105,24 @@ export const LeadForm = () => {
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-6 mt-2">
-                <div className="relative">
-                  <input
-                    type="text"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleInputChange}
-                    placeholder="Ваше ім'я"
-                    className="w-full bg-transparent border-b text-white placeholder-gray-400 py-2.5 focus:outline-none focus:border-white transition-colors text-[15px] font-light"
-                    style={{ borderColor: errors.name ? colors.error : colors.inputBorder }}
-                  />
-                </div>
+                <TextField
+                  name="name"
+                  value={formData.name}
+                  error={errors.name}
+                  colors={colors}
+                  onChange={handleInputChange}
+                  placeholder="Ваше ім'я"
+                />
 
-                <div className="relative">
-                  <input
-                    type="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleInputChange}
-                    placeholder="E-mail"
-                    className="w-full bg-transparent border-b text-white placeholder-gray-400 py-2.5 focus:outline-none focus:border-white transition-colors text-[15px] font-light"
-                    style={{ borderColor: errors.email ? colors.error : colors.inputBorder }}
-                  />
-                  {errors.email && (
-                    <p
-                      className="absolute top-full mt-1 left-0 text-[11px] font-normal tracking-wide"
-                      style={{ color: colors.error }}
-                    >
-                      {errors.email}
-                    </p>
-                  )}
-                </div>
+                <TextField
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  error={errors.email}
+                  colors={colors}
+                  onChange={handleInputChange}
+                  placeholder="E-mail"
+                />
 
                 <PhoneInput
                   value={formData.phone}
@@ -143,29 +131,21 @@ export const LeadForm = () => {
                   onChange={handleInputChange}
                 />
 
-                <div className="relative">
-                  <input
-                    type="text"
-                    name="company"
-                    value={formData.company}
-                    onChange={handleInputChange}
-                    placeholder="Назва компанії"
-                    className="w-full bg-transparent border-b text-white placeholder-gray-400 py-2.5 focus:outline-none focus:border-white transition-colors text-[15px] font-light"
-                    style={{ borderColor: colors.inputBorder }}
-                  />
-                </div>
+                <TextField
+                  name="company"
+                  value={formData.company}
+                  colors={colors}
+                  onChange={handleInputChange}
+                  placeholder="Назва компанії"
+                />
 
-                <div className="relative">
-                  <input
-                    type="text"
-                    name="budget"
-                    value={formData.budget}
-                    onChange={handleInputChange}
-                    placeholder="Бюджет, наприклад 3000 USD"
-                    className="w-full bg-transparent border-b text-white placeholder-gray-400 py-2.5 focus:outline-none focus:border-white transition-colors text-[15px] font-light"
-                    style={{ borderColor: colors.inputBorder }}
-                  />
-                </div>
+                <TextField
+                  name="budget"
+                  value={formData.budget}
+                  colors={colors}
+                  onChange={handleInputChange}
+                  placeholder="Бюджет, наприклад 3000 USD"
+                />
 
                 <div className="pt-2 relative">
                   <label className="block text-white text-[15px] font-medium mb-2">

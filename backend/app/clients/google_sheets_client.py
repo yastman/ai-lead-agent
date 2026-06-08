@@ -1,4 +1,4 @@
-"""Google Sheets adapter — appends a single row of 19 cells."""
+"""Google Sheets adapter — appends a single row of 21 cells (Leads!A:U)."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ class GoogleSheetsClient:
     def __init__(
         self,
         spreadsheet_id: str,
-        range_name: str = "Leads!A:S",
+        range_name: str = "Leads!A:U",
         service_account_email: str = "",
         private_key: str = "",
         key_file: str = "",

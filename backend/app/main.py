@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.config import Settings, get_settings
 from backend.app.errors import (
@@ -52,6 +53,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Exception handlers
     app.add_exception_handler(LeadValidationError, validation_exception_handler)
     app.add_exception_handler(ExternalServiceError, external_service_exception_handler)
+
+    # CORS — needed when the frontend is served from a different origin than the API
+    # (when using the Vite/reverse proxy a single origin is used, "*" stays harmless).
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["X-API-Key", "Content-Type"],
+    )
 
     # Build service with real clients
     from backend.app.clients.google_sheets_client import GoogleSheetsClient

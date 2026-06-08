@@ -1,11 +1,5 @@
-export const CONTACT_METHOD_LABELS = {
-  phone: 'Звонок',
-  whatsapp: 'WhatsApp',
-  telegram: 'Telegram',
-}
-
-// Бренд «Болгарский дом» → код страны Болгарии. Используется и как подпись
-// в UI, и как источник префикса при сборке номера в E.164 (см. BUG-02/05).
+// Код страны по умолчанию для сборки телефона в E.164 и подписи в UI.
+// Текущий рынок — Украина (+380); подтверждено тестами LeadForm/utils.
 export const PHONE_COUNTRY = {
   iso: 'UA',
   dialCode: '+380',
@@ -13,18 +7,6 @@ export const PHONE_COUNTRY = {
 
 // Реальный адрес политики конфиденциальности вместо заглушки "#" (BUG-10).
 export const PRIVACY_POLICY_URL = '/privacy-policy'
-
-export const REQUEST_PURPOSE_LABELS = {
-  viewing: 'Просмотр апартаментов',
-  consultation: 'Консультация',
-  buy: 'Покупка',
-  sell: 'Продажа',
-  other: 'Другое',
-}
-
-export const REQUEST_PURPOSE_OPTIONS = Object.entries(REQUEST_PURPOSE_LABELS).map(
-  ([id, label]) => ({ id, label }),
-)
 
 export const FORM_COLORS = {
   modalBg: '#151e2f',

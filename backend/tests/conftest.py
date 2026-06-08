@@ -47,7 +47,7 @@ class FakeGoogleSheetsClient(GoogleSheetsClient):
 
     def __init__(self) -> None:
         self.spreadsheet_id = "fake-spreadsheet-id"
-        self.range_name = "Leads!A:S"
+        self.range_name = "Leads!A:U"
         self._service = None
         self.appended_rows: list[list[Any]] = []
         self.should_raise: Exception | None = None
@@ -62,7 +62,7 @@ class FakeGoogleSheetsClient(GoogleSheetsClient):
         if self.should_raise:
             raise self.should_raise
         self.appended_rows.append(row)
-        return {"updates": {"updatedRows": 1, "updatedRange": "Leads!A2:S2"}}
+        return {"updates": {"updatedRows": 1, "updatedRange": "Leads!A2:U2"}}
 
 
 class FakeTelegramNotifier(TelegramNotifier):

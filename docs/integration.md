@@ -21,17 +21,18 @@ The frontend posts to relative `/api/*` paths. Vite proxies these to `http://loc
 `backend/app/services/lead_processing.py` — `LeadProcessingService`:
 
 1. **Normalize** — phone to E.164, email to lowercase, budget parsed to value + currency, empty source → `"unknown"`.
-2. **AI classify** — calls `LiteLLMClient.complete()` with a prompt; parses the JSON response with `AIClassification` (Pydantic); sanity-checks hot/warm/cold.
+2. **AI classify** — calls `LiteLLMClient.complete()` (async, wraps `litellm.acompletion`) with a prompt; parses the JSON response with `AIClassification` (Pydantic); sanity-checks hot/warm/cold.
 3. **Fallback** — if AI is unavailable or returns invalid JSON, `classify_lead()` (deterministic rules) is used.
-4. **Sheets** — `GoogleSheetsClient.append_row()` writes the 19-column row per TZ §10.
+4. **Sheets** — `GoogleSheetsClient.append_row()` writes the 21-column row (`Leads!A:U`).
 5. **Telegram** — `TelegramNotifier.send()` posts an HTML-formatted message.
-6. **Response** — returns `LeadResponse` (snake_case: `lead_id`, `request_id`, `summary`, `lead_type`, `recommended_next_step`, …).
+
+`POST /leads` accepts the lead, returns `202 Accepted` (`LeadAcceptedResponse`) immediately, and runs steps 1-5 in a FastAPI `BackgroundTask` via `process_lead_background()` (a thin wrapper around `process_lead()`). Steps 4 and 5 run in parallel through `anyio`.
 
 ## 3. Clients / Adapters
 
 | Client | File | Notes |
 |---|---|---|
-| `LiteLLMClient` | `clients/litellm_client.py` | Calls `litellm.completion()`. Catches all LLM exceptions and returns `None` to trigger fallback. |
+| `LiteLLMClient` | `clients/litellm_client.py` | Wraps `litellm.acompletion()` (async). Retries once without `response_format` if a provider rejects it; catches all LLM exceptions and returns `None` to trigger fallback. |
 | `GoogleSheetsClient` | `clients/google_sheets_client.py` | Service account auth (inline key or key file). `append_row()` raises `HttpError` on API failure. |
 | `TelegramNotifier` | `clients/telegram_notifier.py` | Raw `httpx` POST to Telegram Bot API. Returns `bool` — failure is logged, never re-raised. |
 
@@ -62,49 +63,47 @@ lead_received, lead_processed, llm_response_ok, deterministic_fallback_used,
 sheets_row_appended, sheets_append_failed, telegram_sent_ok, telegram_send_failed
 ```
 
-## 7. Google Sheets Column Order (Leads!A:S — 19 columns)
+## 7. Google Sheets Column Order (Leads!A:U — 21 columns)
 
 | Col | Field |
 |-----|-------|
-| A | created_at |
-| B | name |
-| C | phone |
-| D | email |
-| E | company |
-| F | budget_raw |
-| G | budget_value |
-| H | budget_currency |
-| I | message |
-| J | source |
-| K | utm_source |
-| L | utm_campaign |
-| M | ai_summary |
-| N | client_need |
-| O | urgency |
-| P | lead_type |
-| Q | classification_reason |
-| R | recommended_next_step |
-| S | status |
+| A | lead_number (№) |
+| B | created_at |
+| C | name |
+| D | phone |
+| E | email |
+| F | company |
+| G | budget_raw |
+| H | budget_value |
+| I | budget_currency |
+| J | message |
+| K | source |
+| L | utm_source |
+| M | utm_campaign |
+| N | utm_medium |
+| O | ai_summary |
+| P | client_need |
+| Q | urgency |
+| R | lead_type |
+| S | classification_reason |
+| T | recommended_next_step |
+| U | status |
+
+Draft (abandoned) leads use the same 21-column layout with empty AI fields and `status = "незавершена"`.
 
 ## 8. Response Contract
 
-`POST /leads` → 200:
+`POST /leads` → 202 Accepted (pipeline runs in the background):
 
 ```json
 {
   "lead_id": "uuid",
-  "request_id": "uuid",
-  "summary": "...",
-  "client_need": "...",
-  "urgency": "medium",
-  "lead_type": "hot",
-  "classification_reason": "...",
-  "recommended_next_step": "...",
-  "status": "submitted",
-  "sheets_updated": true,
-  "telegram_sent": true
+  "status": "accepted",
+  "message": "Заявку прийнято. Менеджер зв'яжеться з вами найближчим часом."
 }
 ```
+
+`POST /leads` with no contact info → 422.
 
 `POST /leads/draft` (with contact) → 202:
 
