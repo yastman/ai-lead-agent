@@ -223,49 +223,48 @@ class LeadProcessingService:
 
         # Write to Sheets only on beforeunload (tab close) — not on every autosave
         if payload.reason == "beforeunload":
+            import anyio, functools
             created_at = datetime.now(UTC).strftime("%d.%m.%Y %H:%M")
-            lead_number = self._sheets.get_next_row_number() if self._sheets.spreadsheet_id else 0
-            row = [
-                lead_number,
-                created_at,
-                normalized.get("name", ""),
-                normalized.get("phone", ""),
-                normalized.get("email", ""),
-                normalized.get("company", ""),
-                normalized.get("budget_raw", ""),
-                normalized.get("message", ""),
-                normalized.get("source", ""),
-                normalized.get("utm_source", ""),
-                normalized.get("utm_campaign", ""),
-                "",  # ai_summary — not generated for draft
-                "",  # client_need
-                "",  # urgency
-                fallback_cls.lead_type,
-                "",  # classification_reason
-                "",  # recommended_next_step
-                "незавершена",  # status
-            ]
+
+            lead_number = 0
             if self._sheets.spreadsheet_id:
                 try:
-                    self._sheets.append_row(row)
+                    lead_number = await anyio.to_thread.run_sync(self._sheets.get_next_row_number)
+                    row = [
+                        lead_number,
+                        created_at,
+                        normalized.get("name", ""),
+                        normalized.get("phone", ""),
+                        normalized.get("email", ""),
+                        normalized.get("company", ""),
+                        normalized.get("budget_raw", ""),
+                        normalized.get("message", ""),
+                        normalized.get("source", ""),
+                        normalized.get("utm_source", ""),
+                        normalized.get("utm_campaign", ""),
+                        "", "", "",  # ai_summary, client_need, urgency
+                        fallback_cls.lead_type,
+                        "", "",  # classification_reason, recommended_next_step
+                        "незавершена",
+                    ]
+                    await anyio.to_thread.run_sync(functools.partial(self._sheets.append_row, row))
                     log.info("draft_sheets_written", lead_id=lead_id)
                 except Exception as exc:
                     log.error("draft_sheets_failed", error=str(exc))
 
-            # Telegram notification for abandoned lead
-            self._notify_telegram_sync(
+            # Telegram — also non-blocking
+            draft_cls = _ClassificationData(
+                lead_type=fallback_cls.lead_type,
+                summary="", client_need="", urgency="medium",
+                classification_reason="", recommended_next_step="",
+            )
+            await anyio.to_thread.run_sync(functools.partial(
+                self._notify_telegram_sync,
                 normalized=normalized,
-                classification=_ClassificationData(
-                    lead_type=fallback_cls.lead_type,
-                    summary="",
-                    client_need="",
-                    urgency="medium",
-                    classification_reason="",
-                    recommended_next_step="",
-                ),
+                classification=draft_cls,
                 is_draft=True,
                 lead_number=lead_number,
-            )
+            ))
 
         log.info("draft_processed")
         return DraftLeadResponse(
