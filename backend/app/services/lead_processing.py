@@ -223,7 +223,9 @@ class LeadProcessingService:
 
         # Write to Sheets only on beforeunload (tab close) — not on every autosave
         if payload.reason == "beforeunload":
-            import anyio, functools
+            import functools
+
+            import anyio
             created_at = datetime.now(UTC).strftime("%d.%m.%Y %H:%M")
 
             lead_number = 0
