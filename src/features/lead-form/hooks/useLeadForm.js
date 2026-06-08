@@ -103,14 +103,14 @@ export const useLeadForm = () => {
       if (keepalive && navigator.sendBeacon) {
         sendDraftBeacon(payload)
         draftSignatureRef.current = bodyString
-        setDraftStatus(`Брошенная заявка сохранена (${reason})`)
+        setDraftStatus(`Незавершену заявку збережено (${reason})`)
         return
       }
 
       try {
         const result = await saveDraftLead(payload)
         draftSignatureRef.current = bodyString
-        setDraftStatus(`Брошенная заявка отправлена (${reason})`)
+        setDraftStatus(`Незавершену заявку надіслано (${reason})`)
         // API returns snake_case fields (lead_id, session_id) — see Response Contract.
         if (result?.lead_id || result?.leadId || result?.session_id || result?.sessionId) {
           applySessionUpdate(result)

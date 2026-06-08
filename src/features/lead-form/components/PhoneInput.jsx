@@ -77,7 +77,7 @@ export const PhoneInput = ({ value, error, colors, onChange }) => {
           preferredCountries={['ua']}
           enableSearch
           searchPlaceholder="Пошук..."
-          inputProps={{ name: 'phone' }}
+          inputProps={{ name: 'phone', 'aria-label': 'Номер телефону' }}
         />
       </div>
       {error && (

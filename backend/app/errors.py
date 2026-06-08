@@ -15,12 +15,12 @@ class ExternalServiceError(RuntimeError):
 
 
 async def validation_exception_handler(
-    request: Request, exc: LeadValidationError
+    request: Request, exc: Exception
 ) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 
 async def external_service_exception_handler(
-    request: Request, exc: ExternalServiceError
+    request: Request, exc: Exception
 ) -> JSONResponse:
     return JSONResponse(status_code=502, content={"detail": str(exc)})

@@ -22,11 +22,21 @@ jobs:
       - name: Install dependencies
         run: uv pip install --system -r backend/requirements.txt
 
+      - name: Install dev tooling
+        run: uv pip install --system mypy pytest-cov pip-audit
+
       - name: Ruff lint
         run: ruff check backend/
 
-      - name: Tests
-        run: python -m pytest backend/tests/ -q
+      - name: Type check (mypy)
+        working-directory: backend
+        run: mypy app
+
+      - name: Dependency vulnerability audit
+        run: pip-audit -r backend/requirements.txt
+
+      - name: Tests + coverage gate
+        run: python -m pytest backend/tests/ -q --cov=backend/app --cov-report=term-missing --cov-fail-under=80
 
   frontend:
     runs-on: ubuntu-latest

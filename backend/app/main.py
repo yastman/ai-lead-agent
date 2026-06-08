@@ -13,12 +13,13 @@ from backend.app.errors import (
     validation_exception_handler,
 )
 from backend.app.observability import configure_logging
+from backend.app.ratelimit import RateLimitMiddleware
 from backend.app.schemas import HealthResponse
 
 # ---------------------------------------------------------------------------
 # Dependency-injected service singleton (overridable in tests)
 # ---------------------------------------------------------------------------
-_lead_service = None  # type: ignore[assignment]
+_lead_service = None
 
 
 def get_lead_service():
@@ -61,6 +62,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_origins=settings.cors_origin_list,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["X-API-Key", "Content-Type"],
+    )
+
+    # Rate limit the public (unauthenticated) lead endpoints against spam/DoS.
+    app.add_middleware(
+        RateLimitMiddleware, limit_per_minute=settings.rate_limit_per_minute
     )
 
     # Build service with real clients

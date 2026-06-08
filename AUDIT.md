@@ -115,3 +115,48 @@ docs/integration.md
 .env.example
 README.md
 ```
+
+
+---
+
+## Итерация 2 — hardening (доп. типы аудита)
+
+Прогнаны новые проверки (`pip-audit`, `npm audit`, coverage, статическая типизация) и устранены найденные проблемы.
+
+### Security — зависимости (CVE) — ✅ FIXED
+`pip-audit` находил **18 уязвимостей в 4 пакетах**. Ключевое: вынужденный пин `python-dotenv==1.0.1`
+(ради litellm 1.83.10) сам по себе содержал CVE. Решение — апгрейд набора:
+`litellm 1.83.10 → 1.88.0` (больше не пинит dotenv жёстко), `python-dotenv 1.0.1 → 1.2.2`,
+`fastapi 0.115.12 → 0.136.3` (`starlette → 1.2.1`), `pydantic → 2.13.4`, `aiohttp → 3.14.1`,
+`pytest → 9.0.3`. После апгрейда: **`pip-audit` — No known vulnerabilities**, все тесты зелёные.
+`npm audit` — 0 уязвимостей.
+
+### Rate limiting (spam/DoS) — ✅ FIXED
+Публичные эндпоинты `/leads` и `/leads/draft` (draft без авторизации) не были ограничены.
+Добавлен `RateLimitMiddleware` (без новых зависимостей, fixed-window по IP), настройка
+`RATE_LIMIT_PER_MINUTE` (по умолчанию 60, `0` отключает). Возврат `429` + `Retry-After`.
+
+### Доступность (a11y) — ✅ FIXED
+Поля формы имели только `placeholder`. Добавлены связанные `sr-only` `<label>` + `aria-invalid`/
+`aria-describedby`, `aria-label` для телефона, `<label for>` для textarea.
+
+### Типобезопасность (mypy) — ✅ FIXED
+Раньше mypy не запускался. Исправлены 4 ошибки типов (errors.py/normalizer.py/leads.py/main.py),
+добавлена секция `[tool.mypy]`. `mypy app` — без ошибок, добавлен в CI.
+
+### CI hardening — ✅ FIXED
+В backend-job добавлены шаги: `mypy`, `pip-audit -r requirements.txt`, и **coverage-gate**
+(`pytest --cov --cov-fail-under=80`).
+
+### Покрытие тестами — ✅ улучшено
+Добавлены тесты на адаптеры (Telegram/LiteLLM/Google Sheets) и на rate-limit.
+Покрытие backend выросло с **84% до 95%** (95 тестов). Пробелы в клиентах закрыты:
+`litellm_client` 36% → 100%, `google_sheets_client` 39% → 88%, `telegram_notifier` 68% → 95%.
+
+### i18n — ✅ частично
+Русские строки UI переведены на украинский (`«Сообщение:»→«Повідомлення:»`,
+`aria-label «Закрыть форму»→«Закрити форму»`, статусы черновика). Комментарии в коде не трогали.
+
+### Осталось как RECOMMENDED (отдельный PR)
+SRP-разбиение `useLeadForm`; уход от service-locator (`app.state`/`Depends`); ретраи с backoff для
+Sheets/Telegram; атомарная нумерация лидов; вынос инлайн-стилей; метрики/трейсинг.

@@ -64,7 +64,7 @@ export const LeadForm = () => {
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                aria-label="Закрыть форму"
+                aria-label="Закрити форму"
                 className="text-gray-400 hover:text-white transition-colors cursor-pointer"
               >
                 <X size={24} strokeWidth={1.5} />
@@ -148,10 +148,14 @@ export const LeadForm = () => {
                 />
 
                 <div className="pt-2 relative">
-                  <label className="block text-white text-[15px] font-medium mb-2">
-                    Сообщение:
+                  <label
+                    htmlFor="message"
+                    className="block text-white text-[15px] font-medium mb-2"
+                  >
+                    Повідомлення:
                   </label>
                   <textarea
+                    id="message"
                     name="message"
                     value={formData.message}
                     onChange={handleInputChange}

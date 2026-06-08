@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     # CORS — comma-separated list of allowed origins ("*" = allow all)
     cors_origins: str = "*"
 
+    # Rate limiting for public lead endpoints (requests/min per client IP; 0 = off)
+    rate_limit_per_minute: int = 60
+
     # Auth
     form_api_key: str = "change-me"
 

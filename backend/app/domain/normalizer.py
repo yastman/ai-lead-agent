@@ -72,8 +72,7 @@ def normalize_budget(raw: str) -> Budget:
         # Try plain number
         digits = re.sub(r"[^\d.,]", "", raw)
         try:
-            value = float(digits.replace(",", "."))
-            return Budget(raw=raw, value=value, currency="")
+            return Budget(raw=raw, value=float(digits.replace(",", ".")), currency="")
         except ValueError:
             return Budget(raw=raw, value=None, currency="")
 
@@ -84,6 +83,7 @@ def normalize_budget(raw: str) -> Budget:
         value_str = m.group("value2").replace(",", ".")
         currency = m.group("currency2").upper()
 
+    value: float | None
     try:
         value = float(value_str)
     except ValueError:

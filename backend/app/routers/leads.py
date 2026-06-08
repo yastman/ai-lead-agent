@@ -34,7 +34,7 @@ async def submit_lead(
     background_tasks: BackgroundTasks,
     _key: str = Depends(require_api_key),
     service: LeadProcessingService = Depends(_get_service),
-) -> LeadAcceptedResponse:
+) -> LeadAcceptedResponse | JSONResponse:
     """Accept lead instantly, run AI + Sheets + Telegram in background."""
     if not payload.has_contact():
         return JSONResponse(
