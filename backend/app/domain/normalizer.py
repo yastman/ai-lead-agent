@@ -31,6 +31,10 @@ def normalize_phone(raw: str) -> str:
     if digits.startswith("00"):
         return f"+{digits[2:]}"
 
+    # Local Ukrainian number (starts with 0, 10 digits) → add +38
+    if digits.startswith("0") and len(digits) == 10:
+        return f"+38{digits}"
+
     return f"+{digits}"
 
 

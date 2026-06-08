@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Response
+import uuid
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Response
 from fastapi.responses import JSONResponse
 
 from backend.app.schemas import (
     DraftLeadRequest,
+    LeadAcceptedResponse,
     LeadRequest,
-    LeadResponse,
 )
 from backend.app.security import require_api_key
 from backend.app.services.lead_processing import LeadProcessingService
@@ -17,35 +19,31 @@ router = APIRouter()
 
 
 def _get_service() -> LeadProcessingService:
-    """Import here to avoid circular deps; real DI wired in main.py override."""
     from backend.app.main import get_lead_service
-
     return get_lead_service()
-
-
-# ---------------------------------------------------------------------------
-# POST /leads  (also /api/leads via APIRouter prefix in main.py)
-# ---------------------------------------------------------------------------
 
 
 @router.post(
     "/leads",
-    response_model=LeadResponse,
-    status_code=200,
+    response_model=LeadAcceptedResponse,
+    status_code=202,
     summary="Submit a lead",
 )
 async def submit_lead(
     payload: LeadRequest,
+    background_tasks: BackgroundTasks,
     _key: str = Depends(require_api_key),
-    service: LeadProcessingService = Depends(_get_service),  # noqa: B008
-) -> LeadResponse:
-    """Process a fully submitted lead."""
+    service: LeadProcessingService = Depends(_get_service),
+) -> LeadAcceptedResponse:
+    """Accept lead instantly, run AI + Sheets + Telegram in background."""
     if not payload.has_contact():
         return JSONResponse(
             status_code=422,
-            content={"detail": "Provide a phone or email to submit a lead."},
+            content={"detail": "Вкажіть телефон або email для відправки заявки."},
         )
-    return await service.process_lead(payload)
+    lead_id = str(uuid.uuid4())
+    background_tasks.add_task(service.process_lead_background, lead_id, payload)
+    return LeadAcceptedResponse(lead_id=lead_id)
 
 
 # ---------------------------------------------------------------------------
@@ -60,7 +58,7 @@ async def submit_lead(
 )
 async def save_draft_lead(
     payload: DraftLeadRequest,
-    service: LeadProcessingService = Depends(_get_service),  # noqa: B008
+    service: LeadProcessingService = Depends(_get_service),
 ) -> Response:
     """Save a draft lead.
 

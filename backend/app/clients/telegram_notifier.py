@@ -26,32 +26,40 @@ class TelegramNotifier:
     def _build_message(self, data: dict) -> str:
         lead_type = data.get("lead_type", "").upper()
         urgency = data.get("urgency", "").upper()
-        budget_raw = _escape(data.get("budget_raw", "—"))
+        _escape(data.get("budget_raw", "—"))
         name = _escape(data.get("name", "—"))
         company = _escape(data.get("company", "—"))
         phone = _escape(data.get("phone", "—"))
         email = _escape(data.get("email", "—"))
         summary = _escape(data.get("summary", "—"))
         next_step = _escape(data.get("recommended_next_step", "—"))
-        source = _escape(data.get("source", "—"))
-        utm_source = _escape(data.get("utm_source", "—"))
-        utm_campaign = _escape(data.get("utm_campaign", "—"))
+        _escape(data.get("source", "—"))
+        _escape(data.get("utm_source", "—"))
+        _escape(data.get("utm_campaign", "—"))
 
-        type_icon = {"HOT": "🔥", "WARM": "🌤", "COLD": "❄️"}.get(lead_type, "📋")
+        lead_number = data.get("lead_number", 0)
+        number_str = f" #{lead_number}" if lead_number else ""
+        is_draft = "DRAFT" in lead_type
 
-        return (
-            f"🆕 <b>Нова заявка</b>\n\n"
-            f"{type_icon} Lead: <b>{_escape(lead_type)}</b>\n"
-            f"⏱ Urgency: <b>{_escape(urgency)}</b>\n"
-            f"💰 Budget: {budget_raw}\n\n"
+        type_icon = {"HOT": "🔥", "WARM": "🌤", "COLD": "❄️"}.get(lead_type.replace("DRAFT ", ""), "📋")
+        type_ua = {"HOT": "ГАРЯЧИЙ", "WARM": "ТЕПЛИЙ", "COLD": "ХОЛОДНИЙ"}.get(lead_type.replace("DRAFT ", ""), lead_type)
+        {"LOW": "НИЗЬКА", "MEDIUM": "СЕРЕДНЯ", "HIGH": "ВИСОКА"}.get(urgency, urgency)
+
+        header = f"🔔 <b>Незавершена заявка{number_str}</b> — {type_icon} {type_ua}" if is_draft else f"🆕 <b>Заявка{number_str}</b> — {type_icon} {type_ua}"
+
+        msg = (
+            f"{header}\n\n"
             f"👤 {name}\n"
-            f"🏢 {company}\n"
             f"📞 {phone}\n"
-            f"✉️ {email}\n\n"
-            f"🧠 <b>Summary:</b>\n{summary}\n\n"
-            f"✅ <b>Next step:</b>\n{next_step}\n\n"
-            f"📍 <b>Source:</b>\n{source} | {utm_source} | {utm_campaign}"
+            f"✉️ {email}\n"
         )
+        if company and company != "—":
+            msg += f"🏢 {company}\n"
+        if summary and summary != "—":
+            msg += f"\n💬 {summary}\n"
+        if next_step and next_step != "—" and not is_draft:
+            msg += f"\n✅ {next_step}"
+        return msg
 
     def send(self, data: dict) -> bool:
         """Send notification. Returns True on success, False on failure (non-blocking)."""

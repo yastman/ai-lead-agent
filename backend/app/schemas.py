@@ -29,7 +29,7 @@ class LeadRequest(BaseModel):
     )
     request_purpose: str = Field(default="consultation")
     session_id: str = Field(default="", description="Frontend session identifier")
-    lead_id: int | None = Field(
+    lead_id: str | int | None = Field(
         default=None, description="Known lead ID from previous draft"
     )
     reason: str = Field(default="", description="autosave | beforeunload | etc.")
@@ -59,6 +59,12 @@ class AIClassification(BaseModel):
 # ---------------------------------------------------------------------------
 # API responses
 # ---------------------------------------------------------------------------
+
+
+class LeadAcceptedResponse(BaseModel):
+    lead_id: str
+    status: str = "accepted"
+    message: str = "Заявку прийнято. Менеджер зв'яжеться з вами найближчим часом."
 
 
 class LeadResponse(BaseModel):

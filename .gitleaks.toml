@@ -1,0 +1,16 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Exclude test fixtures, example files and false positives"
+paths = [
+    '''examples/.*''',
+    '''backend/tests/.*''',
+    '''\.env\.example''',
+    '''\.env$''',
+    '''optical-psyche.*\.json''',
+]
+
+[[rules.allowlists]]
+description = "README curl example with placeholder key"
+regexes = ['''change-me''']

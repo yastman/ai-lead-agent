@@ -16,19 +16,16 @@ VALID_PAYLOAD = {
 
 
 class TestSubmitLead:
-    def test_valid_lead_returns_200_with_required_fields(
+    def test_valid_lead_returns_202_accepted(
         self, client: TestClient, api_key: str
     ) -> None:
         response = client.post(
             "/leads", json=VALID_PAYLOAD, headers={"X-API-Key": api_key}
         )
-        assert response.status_code == 200
+        assert response.status_code == 202
         data = response.json()
         assert "lead_id" in data
-        assert "request_id" in data
-        assert "summary" in data
-        assert "lead_type" in data
-        assert "recommended_next_step" in data
+        assert data["status"] == "accepted"
 
     def test_missing_api_key_returns_401(self, client: TestClient) -> None:
         response = client.post("/leads", json=VALID_PAYLOAD)
@@ -62,7 +59,7 @@ class TestSubmitLead:
         response = client.post(
             "/api/leads", json=VALID_PAYLOAD, headers={"X-API-Key": api_key}
         )
-        assert response.status_code == 200
+        assert response.status_code == 202
 
 
 class TestDraftLead:

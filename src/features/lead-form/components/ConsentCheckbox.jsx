@@ -24,8 +24,8 @@ export const ConsentCheckbox = ({ checked, colors, onToggle }) => (
     </div>
 
     <div className="flex-1 text-[11px] text-gray-300 font-light leading-[1.35] ml-1">
-      Нажимая на кнопку отправить, Вы соглашаетесь на обработку <br />
-      личных данных и согласны с{' '}
+      Натискаючи кнопку надіслати, Ви погоджуєтесь на обробку <br />
+      особистих даних та погоджуєтесь з{' '}
       <a
         href={PRIVACY_POLICY_URL}
         target="_blank"
@@ -36,7 +36,7 @@ export const ConsentCheckbox = ({ checked, colors, onToggle }) => (
           textDecorationColor: 'rgba(212, 180, 101, 0.5)',
         }}
       >
-        Политикой конфиденциальности
+        Політикою конфіденційності
       </a>
       .
     </div>

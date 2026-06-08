@@ -1,22 +1,16 @@
 import { X } from 'lucide-react'
 import { useState } from 'react'
-import { FORM_COLORS, REQUEST_PURPOSE_OPTIONS } from '../constants'
+import { FORM_COLORS } from '../constants'
 import { useLeadForm } from '../hooks/useLeadForm'
 import { ConsentCheckbox } from './ConsentCheckbox'
-import { ContactMethodSelector } from './ContactMethodSelector'
 import { FormStatus } from './FormStatus'
 import { PhoneInput } from './PhoneInput'
-import { RequestPurposeSelector } from './RequestPurposeSelector'
 
 export const LeadForm = () => {
   const [isOpen, setIsOpen] = useState(true)
   const {
     isChecked,
     setIsChecked,
-    contactMethod,
-    setContactMethod,
-    requestPurpose,
-    setRequestPurpose,
     formData,
     errors,
     isSubmitting,
@@ -64,7 +58,7 @@ export const LeadForm = () => {
               style={{ borderColor: colors.borderLight }}
             >
               <h2 className="text-[22px] font-bold tracking-wide uppercase leading-none text-white">
-                Быстрая консультация
+                Швидка консультація
               </h2>
               <button
                 type="button"
@@ -79,7 +73,7 @@ export const LeadForm = () => {
             <div className="px-8 pt-8 pb-10 space-y-7">
               <div className="space-y-5">
                 <p className="text-gray-200 text-[15px] font-normal">
-                  Получите ответы на все вопросы
+                  Отримайте відповіді на всі питання
                 </p>
 
                 <div className="flex items-center space-x-4">
@@ -116,7 +110,7 @@ export const LeadForm = () => {
                     name="name"
                     value={formData.name}
                     onChange={handleInputChange}
-                    placeholder="Ваше имя"
+                    placeholder="Ваше ім'я"
                     className="w-full bg-transparent border-b text-white placeholder-gray-400 py-2.5 focus:outline-none focus:border-white transition-colors text-[15px] font-light"
                     style={{ borderColor: errors.name ? colors.error : colors.inputBorder }}
                   />
@@ -149,6 +143,30 @@ export const LeadForm = () => {
                   onChange={handleInputChange}
                 />
 
+                <div className="relative">
+                  <input
+                    type="text"
+                    name="company"
+                    value={formData.company}
+                    onChange={handleInputChange}
+                    placeholder="Назва компанії"
+                    className="w-full bg-transparent border-b text-white placeholder-gray-400 py-2.5 focus:outline-none focus:border-white transition-colors text-[15px] font-light"
+                    style={{ borderColor: colors.inputBorder }}
+                  />
+                </div>
+
+                <div className="relative">
+                  <input
+                    type="text"
+                    name="budget"
+                    value={formData.budget}
+                    onChange={handleInputChange}
+                    placeholder="Бюджет, наприклад 3000 USD"
+                    className="w-full bg-transparent border-b text-white placeholder-gray-400 py-2.5 focus:outline-none focus:border-white transition-colors text-[15px] font-light"
+                    style={{ borderColor: colors.inputBorder }}
+                  />
+                </div>
+
                 <div className="pt-2 relative">
                   <label className="block text-white text-[15px] font-medium mb-2">
                     Сообщение:
@@ -158,19 +176,11 @@ export const LeadForm = () => {
                     value={formData.message}
                     onChange={handleInputChange}
                     rows={4}
-                    placeholder="Интересуюсь покупкой / продажей недвижимости в Болгарии. Напишите удобное время, и наш агент свяжется с вами. Опишите ваши пожелания: количество комнат и санузлов, площадь, цена, предпочтения по инфраструктуре и др."
+                    placeholder="Опишіть вашу задачу: що потрібно автоматизувати, з якими системами інтегрувати, який очікуваний результат."
                     className="w-full bg-transparent border-b text-white placeholder-gray-400 text-[13px] leading-[1.6] py-1 focus:outline-none focus:border-white transition-colors resize-none font-light block"
                     style={{ borderColor: colors.inputBorder }}
                   ></textarea>
                 </div>
-
-                <RequestPurposeSelector
-                  options={REQUEST_PURPOSE_OPTIONS}
-                  selectedPurpose={requestPurpose}
-                  onSelect={setRequestPurpose}
-                />
-
-                <ContactMethodSelector selectedMethod={contactMethod} onSelect={setContactMethod} />
 
                 <div className="pt-2">
                   <ConsentCheckbox
@@ -188,7 +198,7 @@ export const LeadForm = () => {
                       style={{ color: '#151e2f' }}
                       disabled={isSubmitting}
                     >
-                      {isSubmitting ? 'Отправка...' : 'Отправить'}
+                      {isSubmitting ? 'Відправка...' : 'Надіслати'}
                     </button>
                   </div>
                   <FormStatus

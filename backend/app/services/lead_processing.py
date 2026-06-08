@@ -37,6 +37,12 @@ You are a CRM analyst. Analyze the lead below and return a JSON object with exac
   summary, client_need, urgency (low|medium|high), lead_type (hot|warm|cold),
   classification_reason, recommended_next_step.
 
+Rules:
+- Write all text values in Ukrainian language.
+- summary: 1 short sentence, just the business need (no "клієнт хоче", no name). Example: "Автоматизація відділу продажів та прискорення відповідей менеджерів."
+- client_need: 3-5 words, the core need.
+- recommended_next_step: short action for manager.
+
 Lead data:
   Name: {name}
   Company: {company}
@@ -66,10 +72,61 @@ class LeadProcessingService:
     # Public API
     # ------------------------------------------------------------------
 
+    async def process_lead_background(self, lead_id: str, payload: LeadRequest) -> None:
+        """Full pipeline (AI + Sheets + Telegram) — runs in background after 202 is sent."""
+        created_at = datetime.now(UTC).strftime("%d.%m.%Y %H:%M")
+        request_id = str(uuid.uuid4())
+        log = logger.bind(lead_id=lead_id, request_id=request_id)
+
+        try:
+            normalized = self._normalize(payload)
+            classification = await self._classify(normalized)
+
+            import functools
+
+            import anyio
+            lead_number = 0
+            if self._sheets.spreadsheet_id:
+                try:
+                    lead_number = await anyio.to_thread.run_sync(self._sheets.get_next_row_number)
+                except Exception:
+                    pass
+
+            sheets_result: list = [False]
+            telegram_result: list = [False]
+
+            async def _run_sheets() -> None:
+                r, _ = await anyio.to_thread.run_sync(functools.partial(
+                    self._append_to_sheets_sync,
+                    lead_id=lead_id, created_at=created_at,
+                    normalized=normalized, classification=classification,
+                    lead_number=lead_number,
+                ))
+                sheets_result[0] = r
+
+            async def _run_telegram() -> None:
+                r = await anyio.to_thread.run_sync(functools.partial(
+                    self._notify_telegram_sync,
+                    normalized=normalized, classification=classification,
+                    lead_number=lead_number,
+                ))
+                telegram_result[0] = r
+
+            async with anyio.create_task_group() as tg:
+                tg.start_soon(_run_sheets)
+                tg.start_soon(_run_telegram)
+
+            log.info("lead_processed_background",
+                     lead_type=classification.lead_type,
+                     sheets_updated=sheets_result[0],
+                     telegram_sent=telegram_result[0])
+        except Exception as exc:
+            log.error("background_pipeline_failed", error=str(exc))
+
     async def process_lead(self, payload: LeadRequest) -> LeadResponse:
         lead_id = str(uuid.uuid4())
         request_id = str(uuid.uuid4())
-        created_at = datetime.now(UTC).isoformat()
+        created_at = datetime.now(UTC).strftime("%d.%m.%Y %H:%M")
 
         log = logger.bind(lead_id=lead_id, request_id=request_id)
         log.info("lead_received", name=payload.name)
@@ -78,21 +135,45 @@ class LeadProcessingService:
         normalized = self._normalize(payload)
 
         # 2. AI classification (with fallback)
-        classification = self._classify(normalized)
+        classification = await self._classify(normalized)
 
-        # 3. Google Sheets
-        sheets_updated = self._append_to_sheets(
-            lead_id=lead_id,
-            created_at=created_at,
-            normalized=normalized,
-            classification=classification,
-        )
+        # 3+4. Google Sheets + Telegram in parallel (anyio works with both asyncio and trio)
+        import functools
 
-        # 4. Telegram notification
-        telegram_sent = self._notify_telegram(
-            normalized=normalized,
-            classification=classification,
-        )
+        import anyio
+        lead_number = 0
+        if self._sheets.spreadsheet_id:
+            try:
+                lead_number = await anyio.to_thread.run_sync(self._sheets.get_next_row_number)
+            except Exception:
+                lead_number = 0
+
+        sheets_result: list = [False, 0]
+        telegram_result: list = [False]
+
+        async def _run_sheets() -> None:
+            r = await anyio.to_thread.run_sync(functools.partial(
+                self._append_to_sheets_sync,
+                lead_id=lead_id, created_at=created_at,
+                normalized=normalized, classification=classification,
+                lead_number=lead_number,
+            ))
+            sheets_result[0], sheets_result[1] = r
+
+        async def _run_telegram() -> None:
+            r = await anyio.to_thread.run_sync(functools.partial(
+                self._notify_telegram_sync,
+                normalized=normalized, classification=classification,
+                lead_number=lead_number,
+            ))
+            telegram_result[0] = r
+
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(_run_sheets)
+            tg.start_soon(_run_telegram)
+
+        sheets_updated = sheets_result[0]
+        telegram_sent = telegram_result[0]
 
         log.info(
             "lead_processed",
@@ -140,23 +221,51 @@ class LeadProcessingService:
             name=normalized.get("name", ""),
         )
 
-        # Notify Telegram for draft/abandoned leads
-        self._notify_telegram(
-            normalized=normalized,
-            classification=_ClassificationData(
-                lead_type=fallback_cls.lead_type,
-                summary=build_fallback_summary(
-                    normalized.get("name", ""),
-                    normalized.get("message", ""),
-                    fallback_cls.lead_type,
+        # Write to Sheets only on beforeunload (tab close) — not on every autosave
+        if payload.reason == "beforeunload":
+            created_at = datetime.now(UTC).strftime("%d.%m.%Y %H:%M")
+            lead_number = self._sheets.get_next_row_number() if self._sheets.spreadsheet_id else 0
+            row = [
+                lead_number,
+                created_at,
+                normalized.get("name", ""),
+                normalized.get("phone", ""),
+                normalized.get("email", ""),
+                normalized.get("company", ""),
+                normalized.get("budget_raw", ""),
+                normalized.get("message", ""),
+                normalized.get("source", ""),
+                normalized.get("utm_source", ""),
+                normalized.get("utm_campaign", ""),
+                "",  # ai_summary — not generated for draft
+                "",  # client_need
+                "",  # urgency
+                fallback_cls.lead_type,
+                "",  # classification_reason
+                "",  # recommended_next_step
+                "незавершена",  # status
+            ]
+            if self._sheets.spreadsheet_id:
+                try:
+                    self._sheets.append_row(row)
+                    log.info("draft_sheets_written", lead_id=lead_id)
+                except Exception as exc:
+                    log.error("draft_sheets_failed", error=str(exc))
+
+            # Telegram notification for abandoned lead
+            self._notify_telegram_sync(
+                normalized=normalized,
+                classification=_ClassificationData(
+                    lead_type=fallback_cls.lead_type,
+                    summary="",
+                    client_need="",
+                    urgency="medium",
+                    classification_reason="",
+                    recommended_next_step="",
                 ),
-                client_need="",
-                urgency="medium",
-                classification_reason=fallback_cls.classification_reason,
-                recommended_next_step=fallback_cls.recommended_next_step,
-            ),
-            is_draft=True,
-        )
+                is_draft=True,
+                lead_number=lead_number,
+            )
 
         log.info("draft_processed")
         return DraftLeadResponse(
@@ -186,7 +295,7 @@ class LeadProcessingService:
             "request_purpose": payload.request_purpose,
         }
 
-    def _classify(self, normalized: dict[str, Any]) -> _ClassificationData:
+    async def _classify(self, normalized: dict[str, Any]) -> _ClassificationData:
         """Try AI classification first; fall back to deterministic rules."""
         has_budget = normalized.get("budget_value") is not None
         has_contact = bool(normalized.get("phone") or normalized.get("email"))
@@ -201,7 +310,7 @@ class LeadProcessingService:
             message=normalized.get("message", ""),
             source=normalized.get("source", ""),
         )
-        raw = self._llm.complete([{"role": "user", "content": prompt}])
+        raw = await self._llm.complete([{"role": "user", "content": prompt}])
 
         if raw is not None:
             try:
@@ -244,66 +353,71 @@ class LeadProcessingService:
             recommended_next_step=fallback.recommended_next_step,
         )
 
-    def _append_to_sheets(
+    def _append_to_sheets_sync(
         self,
         *,
         lead_id: str,
         created_at: str,
         normalized: dict[str, Any],
         classification: _ClassificationData,
-    ) -> bool:
-        """Build the 19-column row and append to Google Sheets."""
-        # Column order per TZ section 10 (A-S):
+        lead_number: int = 0,
+    ) -> tuple[bool, int]:
+        """Build the row and append to Google Sheets (blocking, run in threadpool)."""
         row = [
-            created_at,  # A  created_at
-            normalized.get("name", ""),  # B  name
-            normalized.get("phone", ""),  # C  phone
-            normalized.get("email", ""),  # D  email
-            normalized.get("company", ""),  # E  company
-            normalized.get("budget_raw", ""),  # F  budget_raw
-            str(normalized.get("budget_value") or ""),  # G  budget_value
-            normalized.get("budget_currency", ""),  # H  budget_currency
-            normalized.get("message", ""),  # I  message
-            normalized.get("source", ""),  # J  source
-            normalized.get("utm_source", ""),  # K  utm_source
-            normalized.get("utm_campaign", ""),  # L  utm_campaign
-            classification.summary,  # M  ai_summary
-            classification.client_need,  # N  client_need
-            classification.urgency,  # O  urgency
-            classification.lead_type,  # P  lead_type
-            classification.classification_reason,  # Q  classification_reason
-            classification.recommended_next_step,  # R  recommended_next_step
-            "submitted",  # S  status
+            lead_number,
+            created_at,
+            normalized.get("name", ""),
+            normalized.get("phone", ""),
+            normalized.get("email", ""),
+            normalized.get("company", ""),
+            normalized.get("budget_raw", ""),
+            normalized.get("message", ""),
+            normalized.get("source", ""),
+            normalized.get("utm_source", ""),
+            normalized.get("utm_campaign", ""),
+            classification.summary,
+            classification.client_need,
+            classification.urgency,
+            classification.lead_type,
+            classification.classification_reason,
+            classification.recommended_next_step,
+            "submitted",
         ]
 
         if not self._sheets.spreadsheet_id:
             if self._demo_mode:
                 logger.info("sheets_skipped_demo_mode", lead_id=lead_id)
-                return False
+                return False, 0
             logger.warning("sheets_not_configured")
-            return False
+            return False, 0
 
         try:
             self._sheets.append_row(row)
-            return True
+            return True, lead_number
         except Exception as exc:
             logger.error("sheets_append_failed", error=str(exc), lead_id=lead_id)
-            return False
+            return False, lead_number
 
-    def _notify_telegram(
+    # Keep old name as alias for draft path (called directly, not via threadpool)
+    def _append_to_sheets(self, *, lead_id: str, created_at: str, normalized: dict[str, Any], classification: _ClassificationData, lead_number: int = 0) -> tuple[bool, int]:
+        return self._append_to_sheets_sync(lead_id=lead_id, created_at=created_at, normalized=normalized, classification=classification, lead_number=lead_number)
+
+    def _notify_telegram_sync(
         self,
         *,
         normalized: dict[str, Any],
         classification: _ClassificationData,
         is_draft: bool = False,
+        lead_number: int = 0,
     ) -> bool:
-        """Send Telegram notification. Never raises; failure is logged."""
+        """Send Telegram notification (blocking, run in threadpool)."""
         notification_data = {
             **normalized,
             "summary": classification.summary,
             "urgency": classification.urgency,
             "lead_type": f"{'DRAFT ' if is_draft else ''}{classification.lead_type}",
             "recommended_next_step": classification.recommended_next_step,
+            "lead_number": lead_number,
         }
         return self._telegram.send(notification_data)
 

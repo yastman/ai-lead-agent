@@ -12,7 +12,7 @@ API_KEY_HEADER = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 def require_api_key(
     api_key: str | None = Security(API_KEY_HEADER),
-    settings: Settings = Depends(get_settings),  # noqa: B008
+    settings: Settings = Depends(get_settings),
 ) -> str:
     """Dependency that validates the X-API-Key header."""
     if not api_key or api_key != settings.form_api_key:

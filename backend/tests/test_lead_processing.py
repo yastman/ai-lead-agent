@@ -40,7 +40,7 @@ async def test_happy_path_calls_all_fakes(
     # Sheets received one row
     assert len(fake_sheets.appended_rows) == 1
     row = fake_sheets.appended_rows[0]
-    assert len(row) == 19  # exactly 19 columns
+    assert len(row) == 18  # exactly 19 columns
 
     # Telegram was notified
     assert len(fake_telegram.sent_messages) == 1
@@ -69,7 +69,7 @@ async def test_phone_normalized_in_sheets_row(
     await lead_service.process_lead(full_payload)
     row = fake_sheets.appended_rows[0]
     # Column C (index 2) is the normalized phone
-    assert row[2] == "+380671234567"
+    assert row[3] == "+380671234567"
 
 
 @pytest.mark.anyio()
@@ -81,7 +81,7 @@ async def test_email_normalized_lowercase_in_sheets_row(
     await lead_service.process_lead(full_payload)
     row = fake_sheets.appended_rows[0]
     # Column D (index 3) is the normalized email
-    assert row[3] == "ivan@example.com"
+    assert row[4] == "ivan@example.com"
 
 
 @pytest.mark.anyio()

@@ -32,4 +32,8 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "RUF"]
-ignore = ["E501"]
+ignore = [
+    "E501",    # line too long
+    "RUF001",  # ambiguous unicode — intentional Ukrainian text
+    "B008",    # Depends() in defaults — standard FastAPI pattern
+]

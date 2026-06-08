@@ -22,6 +22,14 @@ dist-ssr/
 .env.*
 !.env.example
 backend/.env
+# Google service account keys
+*-credentials.json
+*service-account*.json
+optical-psyche-*.json
+
+# ── Coverage ──────────────────────────────────────────────────────────────────
+.coverage
+coverage/
 
 # ── Logs ─────────────────────────────────────────────────────────────────────
 *.log

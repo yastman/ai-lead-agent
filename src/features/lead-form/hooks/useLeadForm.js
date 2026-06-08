@@ -4,8 +4,8 @@ import { EMPTY_FORM_DATA, STORAGE_KEYS } from '../constants'
 import { buildE164Phone, isValidEmail } from '../utils'
 import { useLeadSession } from './useLeadSession'
 
-const CONTACT_ERROR = 'Укажите телефон или e-mail, чтобы мы могли связаться с вами.'
-const EMAIL_ERROR = 'Введите корректный e-mail, например name@example.com.'
+const CONTACT_ERROR = 'Вкажіть телефон або e-mail, щоб ми могли з вами зв\'язатися.'
+const EMAIL_ERROR = 'Введіть коректний e-mail, наприклад name@example.com.'
 const IS_DEV = Boolean(import.meta.env?.DEV)
 
 const readSavedDraft = () => {
@@ -26,8 +26,6 @@ export const useLeadForm = () => {
   // а не на каждый рендер (BUG-14).
   const [savedDraft] = useState(readSavedDraft)
   const [isChecked, setIsChecked] = useState(true)
-  const [contactMethod, setContactMethod] = useState(savedDraft?.contactMethod || 'phone')
-  const [requestPurpose, setRequestPurpose] = useState(savedDraft?.requestPurpose || 'consultation')
   const [formData, setFormData] = useState(savedDraft?.formData || EMPTY_FORM_DATA)
   const [errors, setErrors] = useState({})
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -39,12 +37,8 @@ export const useLeadForm = () => {
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    // Сохраняем в черновик и цель обращения (BUG-08).
-    window.localStorage.setItem(
-      STORAGE_KEYS.draft,
-      JSON.stringify({ formData, contactMethod, requestPurpose }),
-    )
-  }, [formData, contactMethod, requestPurpose])
+    window.localStorage.setItem(STORAGE_KEYS.draft, JSON.stringify({ formData }))
+  }, [formData])
 
   const reportDebug = useCallback((label, data) => {
     console.error(`[lead-form] ${label}`, data)
@@ -60,17 +54,23 @@ export const useLeadForm = () => {
   )
 
   const buildPayload = useCallback(
-    (extra = {}) => ({
-      ...formData,
-      // В CRM уходит телефон с кодом страны бренда, а не «сырые» цифры (BUG-02).
-      phone: buildE164Phone(formData.phone),
-      contactMethod,
-      requestPurpose,
-      sessionId: sessionInfo.sessionId,
-      leadId: sessionInfo.leadId,
-      ...extra,
-    }),
-    [formData, contactMethod, requestPurpose, sessionInfo],
+    (extra = {}) => {
+      const params = typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search)
+        : new URLSearchParams()
+      return {
+        ...formData,
+        phone: buildE164Phone(formData.phone),
+        source: params.get('source') || 'landing_page',
+        utm_source: params.get('utm_source') || '',
+        utm_campaign: params.get('utm_campaign') || '',
+        utm_medium: params.get('utm_medium') || '',
+        session_id: sessionInfo.sessionId,
+        lead_id: sessionInfo.leadId,
+        ...extra,
+      }
+    },
+    [formData, sessionInfo],
   )
 
   const handleInputChange = (event) => {
@@ -116,7 +116,7 @@ export const useLeadForm = () => {
         }
       } catch (error) {
         reportDebug('Ошибка сохранения брошенной заявки', error)
-        setDraftStatus('Не удалось сохранить брошенную заявку')
+        setDraftStatus('Не вдалося зберегти незавершену заявку')
       }
     },
     [applySessionUpdate, buildPayload, hasContactInfo, reportDebug],
@@ -158,7 +158,7 @@ export const useLeadForm = () => {
     if (!isChecked) {
       setSubmissionStatus({
         type: 'error',
-        message: 'Подтвердите согласие на обработку данных, чтобы отправить заявку.',
+        message: 'Підтвердіть згоду на обробку даних, щоб надіслати заявку.',
       })
       return
     }
@@ -172,7 +172,7 @@ export const useLeadForm = () => {
       }
       setSubmissionStatus({
         type: 'success',
-        message: 'Заявка отправлена. Мы скоро свяжемся с вами!',
+        message: 'Заявку надіслано. Ми незабаром зв\'яжемося з вами!',
       })
       setFormData(EMPTY_FORM_DATA)
       setErrors({})
@@ -188,7 +188,7 @@ export const useLeadForm = () => {
         type: 'error',
         message:
           error.message ||
-          'Не удалось отправить заявку. Попробуйте ещё раз или свяжитесь с нами другим способом.',
+          'Не вдалося надіслати заявку. Спробуйте ще раз або зв\'яжіться з нами іншим способом.',
       })
     } finally {
       setIsSubmitting(false)
@@ -198,10 +198,6 @@ export const useLeadForm = () => {
   return {
     isChecked,
     setIsChecked,
-    contactMethod,
-    setContactMethod,
-    requestPurpose,
-    setRequestPurpose,
     formData,
     errors,
     isSubmitting,

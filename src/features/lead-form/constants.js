@@ -7,8 +7,8 @@ export const CONTACT_METHOD_LABELS = {
 // Бренд «Болгарский дом» → код страны Болгарии. Используется и как подпись
 // в UI, и как источник префикса при сборке номера в E.164 (см. BUG-02/05).
 export const PHONE_COUNTRY = {
-  iso: 'BG',
-  dialCode: '+359',
+  iso: 'UA',
+  dialCode: '+380',
 }
 
 // Реальный адрес политики конфиденциальности вместо заглушки "#" (BUG-10).
@@ -39,6 +39,8 @@ export const EMPTY_FORM_DATA = {
   name: '',
   phone: '',
   email: '',
+  company: '',
+  budget: '',
   message: '',
 }
 
