@@ -7,7 +7,7 @@ dependencies = [
     "uvicorn[standard]==0.34.3",
     "pydantic==2.11.7",
     "pydantic-settings==2.14.1",
-    "python-dotenv==1.1.0",
+    "python-dotenv==1.2.2",
     "httpx==0.28.1",
     "litellm==1.72.6",
     "google-api-python-client==2.197.0",
