@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/yastman/ai-lead-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/yastman/ai-lead-agent/actions/workflows/ci.yml)
 
+🌐 **Language / Мова / Язык:** [🇬🇧 English](#-ai-lead-agent) · [🇺🇦 Українська](#-українська) · [🇷🇺 Русский](#-русский)
+
+---
+
 > **AI-first lead processing pipeline** — React form → FastAPI → LLM analysis → Google Sheets + Telegram, all async.
 
 **Stack:** React 19 · FastAPI · Python 3.12 · LiteLLM (GLM / GPT / Claude / Gemini) · Google Sheets · Telegram Bot
