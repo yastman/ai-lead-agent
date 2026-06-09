@@ -9,6 +9,7 @@ paths = [
     '''\.env\.example''',
     '''\.env$''',
     '''optical-psyche.*\.json''',
+    '''README.*\.md''',
 ]
 
 [[rules.allowlists]]

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/yastman/ai-lead-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/yastman/ai-lead-agent/actions/workflows/ci.yml)
 
-🌐 **Language / Мова / Язык:** [🇬🇧 English](#-ai-lead-agent) · [🇺🇦 Українська](#-українська) · [🇷🇺 Русский](#-русский)
+🌐 **Language / Мова / Язык:** [🇬🇧 English](README.md) · [🇺🇦 Українська](README.ua.md) · [🇷🇺 Русский](README.ru.md)
 
 ---
 
@@ -117,8 +117,6 @@ Instant response (~20ms):
 }
 ```
 
-AI summary, Google Sheets write, and Telegram notification run asynchronously after the response.
-
 | Endpoint | Auth | Description |
 |---|---|---|
 | `POST /leads` | X-API-Key | Submit lead (full pipeline) |
@@ -189,6 +187,7 @@ Sheet columns (A–U): №, DateTime, Name, Phone, Email, Company, Budget (text)
    ```
 
 Notification format:
+
 ```
 🆕 Lead #5 — 🔥 HOT
 
@@ -201,8 +200,6 @@ Notification format:
 
 ✅ Call the client to clarify details.
 ```
-
-Abandoned leads (tab closed) use `🔔` marker.
 
 ---
 
@@ -268,63 +265,9 @@ docs/
 
 ## Intentional MVP Scope
 
-This is a focused Python/FastAPI monolith for a single business flow. Not implemented by design:
+Focused Python/FastAPI monolith for a single business flow. Not implemented by design:
 
 - PostgreSQL / Redis / Celery — unnecessary for MVP scale
-- Complex auth — X-API-Key is sufficient
 - Microservices — overengineering for one flow
 - Admin panel — Google Sheets serves this role
-- Retry queues — errors are logged, don't block response
 - Docker / K8s — out of MVP scope
-
----
-
----
-
-## 🇺🇦 Українська
-
-**AI Lead Agent** — пайплайн обробки лідів з AI-аналізом.
-
-React-форма приймає заявку → FastAPI миттєво повертає 202 → у фоні: LLM генерує summary та класифікує ліда (🔥/🌤/❄️) → результат пишеться в Google Sheets і надсилається в Telegram.
-
-### Швидкий старт
-
-```bash
-cp .env.example .env  # заповніть ключі
-npm install && npm run dev
-uv pip install --python backend/.venv -r backend/requirements.txt
-backend/.venv/bin/python -m uvicorn backend.app.main:app --reload --port 8000
-```
-
-### Ключові моменти
-
-- `POST /leads` — приймає заявку, повертає 202 за ~20ms
-- `POST /leads/draft` — автозбереження чернетки (без авторизації, beacon-сумісний)
-- `GET /health` — перевірка стану сервісу
-- Модель AI змінюється через `LITELLM_MODEL` у `.env` — підтримуються Cerebras, OpenAI, Anthropic, Google
-- Брошені заявки фіксуються через `beforeunload` → Sheets + Telegram
-
----
-
-## 🇷🇺 Русский
-
-**AI Lead Agent** — пайплайн обработки лидов с AI-анализом.
-
-React-форма принимает заявку → FastAPI мгновенно возвращает 202 → в фоне: LLM генерирует summary и классифицирует лида (🔥/🌤/❄️) → результат пишется в Google Sheets и отправляется в Telegram.
-
-### Быстрый старт
-
-```bash
-cp .env.example .env  # заполните ключи
-npm install && npm run dev
-uv pip install --python backend/.venv -r backend/requirements.txt
-backend/.venv/bin/python -m uvicorn backend.app.main:app --reload --port 8000
-```
-
-### Ключевые моменты
-
-- `POST /leads` — принимает заявку, возвращает 202 за ~20ms
-- `POST /leads/draft` — автосохранение черновика (без авторизации, beacon-совместимый)
-- `GET /health` — проверка состояния сервиса
-- Модель AI меняется через `LITELLM_MODEL` в `.env` — поддерживаются Cerebras, OpenAI, Anthropic, Google
-- Брошенные заявки фиксируются через `beforeunload` → Sheets + Telegram
