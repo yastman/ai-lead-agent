@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:full": "concurrently --names BE,FE --prefix-colors blue,green \"backend/.venv/bin/uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload\" \"vite\"",
     "test": "vitest run",
     "test:watch": "vitest",
     "build": "vite build",
@@ -29,6 +30,7 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
     "autoprefixer": "^10.4.22",
+    "concurrently": "^10.0.3",
     "jsdom": "^29.1.1",
     "markdownlint-cli": "^0.48.0",
     "postcss": "^8.5.6",
