@@ -213,8 +213,8 @@ class _FakeService:
 
 def test_sheets_next_row_number_from_existing_rows() -> None:
     client = GoogleSheetsClient(spreadsheet_id="id")
-    client._service = _FakeService({"rows": [["№"], ["1"], ["2"], ["5"]]})
-    assert client.get_next_row_number() == 6  # max(1,2,5)+1
+    client._service = _FakeService({"rows": [["Дата"], ["11.06"], ["11.06"], ["11.06"]]})
+    assert client.get_next_row_number() == 5  # 4 rows + 1
 
 
 def test_sheets_next_row_number_empty_sheet() -> None:

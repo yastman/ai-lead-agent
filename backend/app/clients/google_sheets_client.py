@@ -58,7 +58,7 @@ class GoogleSheetsClient:
         return self._service
 
     def get_next_row_number(self) -> int:
-        """Return the next lead number based on max existing number + 1."""
+        """Return the next row number based on how many rows exist."""
         service = self._build_service()
         result = (
             service.spreadsheets()
@@ -67,11 +67,7 @@ class GoogleSheetsClient:
             .execute()
         )
         rows = result.get("values", [])
-        max_num = 0
-        for row in rows[1:]:  # skip header
-            if row and str(row[0]).isdigit():
-                max_num = max(max_num, int(row[0]))
-        return max_num + 1  # always >= 1
+        return len(rows) + 1  # header is row 1, first data row is 2
 
     def append_row(self, row: list[Any]) -> dict[str, Any]:
         """Append a single row to the configured sheet range.
