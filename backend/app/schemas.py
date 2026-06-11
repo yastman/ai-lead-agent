@@ -24,6 +24,16 @@ class LeadRequest(BaseModel):
     utm_source: str = Field(default="")
     utm_campaign: str = Field(default="")
     utm_medium: str = Field(default="")
+    object_type: str = Field(
+        default="", description="apartment | house | commercial"
+    )
+    area: float | None = Field(
+        default=None, description="Area in square meters"
+    )
+    interest: list[str] = Field(
+        default_factory=list,
+        description="smart_home | electrical | energy_independence | wireless",
+    )
     contact_method: str = Field(
         default="phone", description="phone | whatsapp | telegram"
     )
