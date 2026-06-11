@@ -63,3 +63,73 @@ def build_fallback_summary(name: str, message: str, lead_type: LeadType) -> str:
     msg_preview = message.strip()[:100] if message.strip() else "Повідомлення відсутнє."
     type_ua = {"hot": "гарячий", "warm": "теплий", "cold": "холодний"}.get(lead_type, lead_type)
     return f"{client} залишив {type_ua} лід. Повідомлення: {msg_preview}"
+
+
+@dataclass
+class GravityClassificationResult:
+    solution_type: Literal["professional", "wireless", "consultation"]
+    classification_reason: str
+    recommended_next_step: str
+
+
+def classify_gravity_lead(
+    *,
+    object_type: str,
+    area: float | None,
+    interest: list[str],
+    has_contact: bool,
+    message: str,
+) -> GravityClassificationResult:
+    """Gravity-specific classifier: professional / wireless / consultation.
+
+    professional — large area (>=100m²) + smart_home interest + contact
+    wireless    — small area (<100m²) + wireless interest + contact
+    consultation — everything else or missing data
+    """
+    if not has_contact:
+        return GravityClassificationResult(
+            solution_type="consultation",
+            classification_reason="Контактні дані не надані.",
+            recommended_next_step="Запросити контактні дані у клієнта.",
+        )
+
+    if area is None or area <= 0:
+        return GravityClassificationResult(
+            solution_type="consultation",
+            classification_reason="Площа об'єкта не вказана.",
+            recommended_next_step="Уточнити площу об'єкта та тип приміщення.",
+        )
+
+    is_large = area >= 100
+    has_smart_home = "smart_home" in interest
+    has_wireless = "wireless" in interest
+    is_commercial = object_type == "commercial"
+
+    if is_large and (has_smart_home or is_commercial):
+        return GravityClassificationResult(
+            solution_type="professional",
+            classification_reason=(
+                f"Велика площа ({area:.0f} м²), "
+                f"{'комерційний об\'єкт' if is_commercial else 'інтерес до smart home'}."
+            ),
+            recommended_next_step=(
+                "Зателефонувати, уточнити стадію ремонту та попросити план об'єкта."
+            ),
+        )
+
+    if has_wireless and not is_large:
+        return GravityClassificationResult(
+            solution_type="wireless",
+            classification_reason=(
+                f"Площа {area:.0f} м², інтерес до wireless рішень."
+            ),
+            recommended_next_step=(
+                "Запропонувати wireless-комплект, уточнити кількість кімнат."
+            ),
+        )
+
+    return GravityClassificationResult(
+        solution_type="consultation",
+        classification_reason="Потрібна додаткова консультація для визначення рішення.",
+        recommended_next_step="Зателефонувати для консультації та уточнення потреб.",
+    )
