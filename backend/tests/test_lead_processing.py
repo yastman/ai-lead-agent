@@ -97,3 +97,47 @@ async def test_process_draft_returns_lead_and_session_id(
     assert result.lead_id
     assert result.session_id
     assert result.status == "draft_saved"
+
+
+@pytest.mark.anyio()
+async def test_gravity_payload_full_pipeline(
+    lead_service: LeadProcessingService,
+    fake_llm,
+    fake_sheets,
+    fake_telegram,
+) -> None:
+    """Gravity-specific fields flow through normalize → AI → Sheets → Telegram."""
+    fake_llm.return_value = None  # force deterministic fallback
+
+    payload = LeadRequest(
+        name="Олександр",
+        phone="+380671234567",
+        email="test@example.com",
+        object_type="apartment",
+        area=120,
+        interest=["smart_home", "electrical"],
+        message="Хочу розумний дім у новобудові",
+        source="gravity_website",
+    )
+
+    result = await lead_service.process_lead(payload, lead_id="test-gravity-1")
+
+    assert result.lead_id == "test-gravity-1"
+    assert result.status == "submitted"
+    assert result.lead_type == "professional"  # 120m² + smart_home
+
+    # Sheets row contains new columns
+    assert len(fake_sheets.appended_rows) == 1
+    row = fake_sheets.appended_rows[0]
+    assert len(row) == 24
+    assert row[14] == "apartment"  # object_type
+    assert row[15] == 120.0  # area
+    assert row[16] == "smart_home, electrical"  # interest
+
+    # Telegram message contains Gravity fields
+    assert len(fake_telegram.sent_messages) == 1
+    msg = fake_telegram.sent_messages[0]
+    assert "Квартира" in msg
+    assert "120 м²" in msg
+    assert "Smart Home" in msg
+    assert "Gravity" in msg
