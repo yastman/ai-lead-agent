@@ -25,6 +25,7 @@ class TelegramNotifier:
 
     def _build_message(self, data: dict) -> str:
         lead_type = data.get("lead_type", "").upper()
+        solution_type = data.get("solution_type", "")
 
         name = _escape(data.get("name", "—"))
         company = _escape(data.get("company", "—"))
@@ -34,28 +35,60 @@ class TelegramNotifier:
         next_step = _escape(data.get("recommended_next_step", "—"))
         budget = _escape(data.get("budget_raw", ""))
 
+        object_type_raw = data.get("object_type", "")
+        object_type_map = {
+            "apartment": "Квартира",
+            "house": "Будинок",
+            "commercial": "Комерція",
+        }
+        object_type = object_type_map.get(object_type_raw, object_type_raw or "")
+
+        area = data.get("area")
+        area_str = f"{area:.0f} м²" if area else ""
+
+        interest = data.get("interest", [])
+        interest_map = {
+            "smart_home": "Smart Home",
+            "electrical": "Електрика",
+            "energy_independence": "Енергонезалежність",
+            "wireless": "Wireless",
+        }
+        interest_str = " + ".join(
+            interest_map.get(i, i) for i in interest
+        ) if interest else ""
+
         lead_number = data.get("lead_number", 0)
         number_str = f" #{lead_number}" if lead_number else ""
         is_draft = "DRAFT" in lead_type
 
-        base_type = lead_type.replace("DRAFT ", "")
-        type_icon = {"HOT": "🔥", "WARM": "🌤", "COLD": "❄️"}.get(base_type, "📋")
-        type_ua = {"HOT": "ГАРЯЧИЙ", "WARM": "ТЕПЛИЙ", "COLD": "ХОЛОДНИЙ"}.get(
-            base_type, lead_type
-        )
+        # Solution type label
+        solution_map = {
+            "PROFESSIONAL": "🔥 Professional Smart Home",
+            "WIRELESS": "📡 Wireless",
+            "CONSULTATION": "💬 Консультація",
+        }
+        solution_label = solution_map.get(
+            solution_type.upper(), solution_type
+        ) if solution_type else ""
 
         header = (
-            f"🔔 <b>Незавершена заявка{number_str}</b> — {type_icon} {type_ua}"
+            f"🔔 <b>Незавершена заявка{number_str}</b>"
             if is_draft
-            else f"🆕 <b>Заявка{number_str}</b> — {type_icon} {type_ua}"
+            else f"🆕 <b>Заявка Gravity{number_str}</b>"
         )
 
-        msg = (
-            f"{header}\n\n"
-            f"👤 {name}\n"
-            f"📞 {phone}\n"
-            f"✉️ {email}\n"
-        )
+        msg = f"{header}\n"
+        if solution_label:
+            msg += f"\n{solution_label}\n"
+        msg += f"\n👤 {name}\n"
+        msg += f"📞 {phone}\n"
+        if email and email != "—":
+            msg += f"✉️ {email}\n"
+        if object_type or area_str:
+            parts = [p for p in [object_type, area_str] if p]
+            msg += f"🏠 {' — '.join(parts)}\n"
+        if interest_str:
+            msg += f"🎯 {interest_str}\n"
         if company and company != "—":
             msg += f"🏢 {company}\n"
         if budget:
