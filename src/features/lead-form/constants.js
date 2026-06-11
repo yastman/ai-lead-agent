@@ -20,9 +20,6 @@ export const FORM_COLORS = {
 export const EMPTY_FORM_DATA = {
   name: '',
   phone: '',
-  email: '',
-  company: '',
-  budget: '',
   object_type: '',
   area: '',
   interest: [],

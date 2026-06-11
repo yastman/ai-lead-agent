@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { saveDraftLead, sendDraftBeacon, submitLead } from '../api/leadApi'
 import { EMPTY_FORM_DATA, STORAGE_KEYS } from '../constants'
-import { buildE164Phone, isValidEmail } from '../utils'
+import { buildE164Phone } from '../utils'
 import { useLeadSession } from './useLeadSession'
 
-const CONTACT_ERROR = "Вкажіть телефон або e-mail, щоб ми могли з вами зв'язатися."
-const EMAIL_ERROR = 'Введіть коректний e-mail, наприклад name@example.com.'
+const PHONE_ERROR = "Вкажіть телефон, щоб ми могли з вами зв'язатися."
 const IS_DEV = Boolean(import.meta.env?.DEV)
 
 const readSavedDraft = () => {
@@ -48,10 +47,7 @@ export const useLeadForm = () => {
     setDebugInfo(`${label}:\n${normalized}`)
   }, [])
 
-  const hasContactInfo = useCallback(
-    () => Boolean(formData.phone.trim() || formData.email.trim()),
-    [formData.phone, formData.email],
-  )
+  const hasContactInfo = useCallback(() => Boolean(formData.phone.trim()), [formData.phone])
 
   const buildPayload = useCallback(
     (extra = {}) => {
@@ -79,11 +75,8 @@ export const useLeadForm = () => {
 
     setFormData((prev) => {
       const updated = { ...prev, [name]: value }
-      if ((name === 'phone' || name === 'email') && (errors.phone || errors.email)) {
-        const hasContact = updated.phone.trim() || updated.email.trim()
-        if (hasContact) {
-          setErrors((prevErrors) => ({ ...prevErrors, phone: null, email: null }))
-        }
+      if (name === 'phone' && errors.phone && updated.phone.trim()) {
+        setErrors((prevErrors) => ({ ...prevErrors, phone: null }))
       }
       return updated
     })
@@ -145,14 +138,8 @@ export const useLeadForm = () => {
     setSubmissionStatus(null)
     setDebugInfo(null)
 
-    if (!formData.phone.trim() && !formData.email.trim()) {
-      setErrors({ phone: CONTACT_ERROR, email: CONTACT_ERROR })
-      return
-    }
-
-    // Проверяем формат e-mail, если он указан (BUG-07).
-    if (formData.email.trim() && !isValidEmail(formData.email)) {
-      setErrors((prev) => ({ ...prev, email: EMAIL_ERROR }))
+    if (!formData.phone.trim()) {
+      setErrors({ phone: PHONE_ERROR })
       return
     }
 

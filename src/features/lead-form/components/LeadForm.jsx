@@ -117,37 +117,11 @@ export const LeadForm = () => {
                   placeholder="Ваше ім'я"
                 />
 
-                <TextField
-                  type="email"
-                  name="email"
-                  value={formData.email}
-                  error={errors.email}
-                  colors={colors}
-                  onChange={handleInputChange}
-                  placeholder="E-mail"
-                />
-
                 <PhoneInput
                   value={formData.phone}
                   error={errors.phone}
                   colors={colors}
                   onChange={handleInputChange}
-                />
-
-                <TextField
-                  name="company"
-                  value={formData.company}
-                  colors={colors}
-                  onChange={handleInputChange}
-                  placeholder="Назва компанії"
-                />
-
-                <TextField
-                  name="budget"
-                  value={formData.budget}
-                  colors={colors}
-                  onChange={handleInputChange}
-                  placeholder="Бюджет, наприклад 3000 USD"
                 />
 
                 <ObjectTypeSelect
