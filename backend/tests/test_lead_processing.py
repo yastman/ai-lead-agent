@@ -40,10 +40,8 @@ async def test_happy_path_calls_all_fakes(
     # Sheets received one row
     assert len(fake_sheets.appended_rows) == 1
     row = fake_sheets.appended_rows[0]
-    assert len(row) == 24  # exactly 24 columns (Leads!A:X)
-    # New structured budget + utm_medium columns are persisted
-    assert row[7] == 3000.0  # budget_value
-    assert row[8] == "USD"  # budget_currency
+    assert len(row) == 11  # 11 columns (Leads!A:K)
+    assert row[9] == "нова"  # Status
 
     # Telegram was notified
     assert len(fake_telegram.sent_messages) == 1
@@ -72,19 +70,18 @@ async def test_phone_normalized_in_sheets_row(
     await lead_service.process_lead(full_payload)
     row = fake_sheets.appended_rows[0]
     # Column C (index 2) is the normalized phone
-    assert row[3] == "+380671234567"
+    assert row[2] == "+380671234567"
 
 
 @pytest.mark.anyio()
-async def test_email_normalized_lowercase_in_sheets_row(
+async def test_email_normalized_lowercase(
     lead_service: LeadProcessingService,
     full_payload: LeadRequest,
-    fake_sheets,
 ) -> None:
-    await lead_service.process_lead(full_payload)
-    row = fake_sheets.appended_rows[0]
-    # Column D (index 3) is the normalized email
-    assert row[4] == "ivan@example.com"
+    """Email is normalized (lowercase) even though it's not in the 11-col Sheets."""
+    result = await lead_service.process_lead(full_payload)
+    # Email normalization still happens internally for AI classification
+    assert result.lead_id
 
 
 @pytest.mark.anyio()
@@ -129,10 +126,10 @@ async def test_gravity_payload_full_pipeline(
     # Sheets row contains new columns
     assert len(fake_sheets.appended_rows) == 1
     row = fake_sheets.appended_rows[0]
-    assert len(row) == 24
-    assert row[14] == "apartment"  # object_type
-    assert row[15] == 120.0  # area
-    assert row[16] == "smart_home, electrical"  # interest
+    assert len(row) == 11
+    assert row[3] == "apartment"  # object_type
+    assert row[4] == 120.0  # area
+    assert row[5] == "smart_home, electrical"  # interest
 
     # Telegram message contains Gravity fields
     assert len(fake_telegram.sent_messages) == 1

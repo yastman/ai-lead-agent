@@ -35,8 +35,9 @@ async def test_beforeunload_draft_writes_to_sheets(
 
     assert len(fake_sheets.appended_rows) == 1
     row = fake_sheets.appended_rows[0]
-    # Last column is status
-    assert row[-1] == "незавершена"
+    assert len(row) == 11  # 11 columns per TZ
+    # Column 9 is Статус
+    assert row[9] == "незавершена"
     assert result.status == "draft_saved"
 
 

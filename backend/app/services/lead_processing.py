@@ -366,32 +366,19 @@ class LeadProcessingService:
         normalized: dict[str, Any],
         classification: _ClassificationData,
     ) -> list[Any]:
-        """Build the 24-column Sheets row for a submitted lead (range Leads!A:X)."""
+        """Build the 11-column Sheets row per TZ (Leads!A:K)."""
         return [
-            lead_number,
             created_at,
             normalized.get("name", ""),
             normalized.get("phone", ""),
-            normalized.get("email", ""),
-            normalized.get("company", ""),
-            normalized.get("budget_raw", ""),
-            _cell(normalized.get("budget_value")),
-            normalized.get("budget_currency", ""),
-            normalized.get("message", ""),
-            normalized.get("source", ""),
-            normalized.get("utm_source", ""),
-            normalized.get("utm_campaign", ""),
-            normalized.get("utm_medium", ""),
             normalized.get("object_type", ""),
             _cell(normalized.get("area")),
             ", ".join(normalized.get("interest", [])),
-            classification.summary,
-            classification.client_need,
-            classification.urgency,
-            classification.lead_type,
-            classification.classification_reason,
+            normalized.get("message", ""),
+            classification.solution_type,
             classification.recommended_next_step,
-            "submitted",
+            "нова",
+            "",
         ]
 
     @staticmethod
@@ -402,32 +389,19 @@ class LeadProcessingService:
         normalized: dict[str, Any],
         lead_type: str,
     ) -> list[Any]:
-        """Build the 24-column Sheets row for an abandoned/draft lead."""
+        """Build the 11-column Sheets row for abandoned/draft (Leads!A:K)."""
         return [
-            lead_number,
             created_at,
             normalized.get("name", ""),
             normalized.get("phone", ""),
-            normalized.get("email", ""),
-            normalized.get("company", ""),
-            normalized.get("budget_raw", ""),
-            _cell(normalized.get("budget_value")),
-            normalized.get("budget_currency", ""),
-            normalized.get("message", ""),
-            normalized.get("source", ""),
-            normalized.get("utm_source", ""),
-            normalized.get("utm_campaign", ""),
-            normalized.get("utm_medium", ""),
             normalized.get("object_type", ""),
             _cell(normalized.get("area")),
             ", ".join(normalized.get("interest", [])),
-            "",  # ai_summary
-            "",  # client_need
-            "",  # urgency
-            lead_type,
-            "",  # classification_reason
-            "",  # recommended_next_step
+            normalized.get("message", ""),
+            "",
+            "",
             "незавершена",
+            "",
         ]
 
     def _append_to_sheets_sync(
