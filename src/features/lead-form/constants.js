@@ -23,6 +23,9 @@ export const EMPTY_FORM_DATA = {
   email: '',
   company: '',
   budget: '',
+  object_type: '',
+  area: '',
+  interest: [],
   message: '',
 }
 

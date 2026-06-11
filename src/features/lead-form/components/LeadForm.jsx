@@ -2,8 +2,11 @@ import { X } from 'lucide-react'
 import { useState } from 'react'
 import { FORM_COLORS } from '../constants'
 import { useLeadForm } from '../hooks/useLeadForm'
+import { AreaInput } from './AreaInput'
 import { ConsentCheckbox } from './ConsentCheckbox'
 import { FormStatus } from './FormStatus'
+import { InterestSelect } from './InterestSelect'
+import { ObjectTypeSelect } from './ObjectTypeSelect'
 import { PhoneInput } from './PhoneInput'
 import { TextField } from './TextField'
 
@@ -146,6 +149,21 @@ export const LeadForm = () => {
                   onChange={handleInputChange}
                   placeholder="Бюджет, наприклад 3000 USD"
                 />
+
+                <ObjectTypeSelect
+                  value={formData.object_type}
+                  colors={colors}
+                  onChange={handleInputChange}
+                />
+
+                <AreaInput value={formData.area} colors={colors} onChange={handleInputChange} />
+
+                <div>
+                  <label className="block text-white text-[15px] font-medium mb-3">
+                    Що цікавить:
+                  </label>
+                  <InterestSelect value={formData.interest} onChange={handleInputChange} />
+                </div>
 
                 <div className="pt-2 relative">
                   <label
