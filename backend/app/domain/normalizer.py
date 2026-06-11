@@ -95,3 +95,38 @@ def normalize_budget(raw: str) -> Budget:
 def normalize_source(raw: str) -> str:
     stripped = raw.strip() if raw else ""
     return stripped if stripped else "unknown"
+
+
+_VALID_INTERESTS = frozenset(
+    {"smart_home", "electrical", "energy_independence", "wireless"}
+)
+
+
+def normalize_area(raw: str | float | None) -> float | None:
+    """Parse area string to positive float, or None if invalid."""
+    if raw is None:
+        return None
+    if isinstance(raw, int | float):
+        return float(raw) if raw > 0 else None
+    stripped = str(raw).strip()
+    if not stripped:
+        return None
+    try:
+        value = float(stripped.replace(",", "."))
+    except ValueError:
+        return None
+    return value if value > 0 else None
+
+
+def normalize_interest(raw: list[str] | None) -> list[str]:
+    """Filter, deduplicate, and sort interest tags."""
+    if not raw:
+        return []
+    seen: set[str] = set()
+    result: list[str] = []
+    for item in raw:
+        tag = item.strip().lower()
+        if tag in _VALID_INTERESTS and tag not in seen:
+            seen.add(tag)
+            result.append(tag)
+    return result
