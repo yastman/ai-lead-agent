@@ -16,11 +16,14 @@ from backend.app.clients.litellm_client import LiteLLMClient
 from backend.app.clients.telegram_notifier import TelegramNotifier
 from backend.app.domain.classifier import (
     build_fallback_summary,
+    classify_gravity_lead,
     classify_lead,
 )
 from backend.app.domain.normalizer import (
+    normalize_area,
     normalize_budget,
     normalize_email,
+    normalize_interest,
     normalize_message,
     normalize_name,
     normalize_phone,
@@ -36,22 +39,24 @@ from backend.app.schemas import (
 logger = structlog.get_logger(__name__)
 
 _AI_PROMPT_TEMPLATE = """\
-You are a CRM analyst. Analyze the lead below and return a JSON object with exactly these keys:
-  summary, client_need, urgency (low|medium|high), lead_type (hot|warm|cold),
+You are a smart home CRM analyst for Gravity company. Analyze the lead below and return a JSON object with exactly these keys:
+  summary, client_need, urgency (low|medium|high), solution_type (professional|wireless|consultation),
   classification_reason, recommended_next_step.
 
 Rules:
 - Write all text values in Ukrainian language.
-- summary: 1 short sentence, just the business need (no "клієнт хоче", no name). Example: "Автоматизація відділу продажів та прискорення відповідей менеджерів."
+- summary: 1 short sentence describing the client's need. Example: "Автоматизація освітлення та клімату у квартирі 120 м²."
 - client_need: 3-5 words, the core need.
-- recommended_next_step: short action for manager.
+- solution_type: "professional" if large area (>=100m²) or commercial + smart home interest; "wireless" if small area + wireless interest; "consultation" otherwise.
+- recommended_next_step: specific action for Gravity manager.
 
 Lead data:
   Name: {name}
-  Company: {company}
   Phone: {phone}
   Email: {email}
-  Budget: {budget}
+  Object type: {object_type}
+  Area (m²): {area}
+  Interests: {interests}
   Message: {message}
   Source: {source}
 
@@ -184,6 +189,7 @@ class LeadProcessingService:
 
             draft_cls = _ClassificationData(
                 lead_type=fallback_cls.lead_type,
+                solution_type="consultation",
                 summary="",
                 client_need="",
                 urgency="medium",
@@ -276,6 +282,9 @@ class LeadProcessingService:
             "utm_medium": payload.utm_medium.strip(),
             "contact_method": payload.contact_method,
             "request_purpose": payload.request_purpose,
+            "object_type": payload.object_type.strip().lower(),
+            "area": normalize_area(payload.area),
+            "interest": normalize_interest(payload.interest),
         }
 
     async def _classify(self, normalized: dict[str, Any]) -> _ClassificationData:
@@ -286,10 +295,11 @@ class LeadProcessingService:
         # --- AI attempt ---
         prompt = _AI_PROMPT_TEMPLATE.format(
             name=normalized.get("name", ""),
-            company=normalized.get("company", ""),
             phone=normalized.get("phone", ""),
             email=normalized.get("email", ""),
-            budget=normalized.get("budget_raw", ""),
+            object_type=normalized.get("object_type", ""),
+            area=normalized.get("area", ""),
+            interests=", ".join(normalized.get("interest", [])),
             message=normalized.get("message", ""),
             source=normalized.get("source", ""),
         )
@@ -298,16 +308,17 @@ class LeadProcessingService:
         if raw is not None:
             try:
                 ai = AIClassification.model_validate(raw)
-                # Sanity check: downgrade HOT to WARM if no contact
-                lead_type = ai.lead_type
-                if lead_type == "hot" and not has_contact:
-                    lead_type = "warm"
-                logger.info("ai_classification_used", lead_type=lead_type)
+                solution_type = ai.solution_type
+                # Sanity check: downgrade to consultation if no contact
+                if solution_type != "consultation" and not has_contact:
+                    solution_type = "consultation"
+                logger.info("ai_classification_used", solution_type=solution_type)
                 return _ClassificationData(
                     summary=ai.summary,
                     client_need=ai.client_need,
                     urgency=ai.urgency,
-                    lead_type=lead_type,
+                    lead_type=solution_type,
+                    solution_type=solution_type,
                     classification_reason=ai.classification_reason,
                     recommended_next_step=ai.recommended_next_step,
                 )
@@ -327,13 +338,24 @@ class LeadProcessingService:
             normalized.get("message", ""),
             fallback.lead_type,
         )
+
+        # Gravity-specific classification
+        gravity = classify_gravity_lead(
+            object_type=normalized.get("object_type", ""),
+            area=normalized.get("area"),
+            interest=normalized.get("interest", []),
+            has_contact=has_contact,
+            message=normalized.get("message", ""),
+        )
+
         return _ClassificationData(
             summary=summary,
             client_need=normalized.get("message", "")[:100],
             urgency="medium",
-            lead_type=fallback.lead_type,
-            classification_reason=fallback.classification_reason,
-            recommended_next_step=fallback.recommended_next_step,
+            lead_type=gravity.solution_type,
+            solution_type=gravity.solution_type,
+            classification_reason=gravity.classification_reason,
+            recommended_next_step=gravity.recommended_next_step,
         )
 
     @staticmethod
@@ -344,7 +366,7 @@ class LeadProcessingService:
         normalized: dict[str, Any],
         classification: _ClassificationData,
     ) -> list[Any]:
-        """Build the 21-column Sheets row for a submitted lead (range Leads!A:U)."""
+        """Build the 24-column Sheets row for a submitted lead (range Leads!A:X)."""
         return [
             lead_number,
             created_at,
@@ -360,6 +382,9 @@ class LeadProcessingService:
             normalized.get("utm_source", ""),
             normalized.get("utm_campaign", ""),
             normalized.get("utm_medium", ""),
+            normalized.get("object_type", ""),
+            _cell(normalized.get("area")),
+            ", ".join(normalized.get("interest", [])),
             classification.summary,
             classification.client_need,
             classification.urgency,
@@ -377,7 +402,7 @@ class LeadProcessingService:
         normalized: dict[str, Any],
         lead_type: str,
     ) -> list[Any]:
-        """Build the 21-column Sheets row for an abandoned/draft lead."""
+        """Build the 24-column Sheets row for an abandoned/draft lead."""
         return [
             lead_number,
             created_at,
@@ -393,6 +418,9 @@ class LeadProcessingService:
             normalized.get("utm_source", ""),
             normalized.get("utm_campaign", ""),
             normalized.get("utm_medium", ""),
+            normalized.get("object_type", ""),
+            _cell(normalized.get("area")),
+            ", ".join(normalized.get("interest", [])),
             "",  # ai_summary
             "",  # client_need
             "",  # urgency
@@ -446,6 +474,7 @@ class LeadProcessingService:
             "summary": classification.summary,
             "urgency": classification.urgency,
             "lead_type": f"{'DRAFT ' if is_draft else ''}{classification.lead_type}",
+            "solution_type": classification.solution_type,
             "recommended_next_step": classification.recommended_next_step,
             "lead_number": lead_number,
         }
@@ -460,5 +489,6 @@ class _ClassificationData:
     client_need: str
     urgency: str
     lead_type: str
+    solution_type: str
     classification_reason: str
     recommended_next_step: str

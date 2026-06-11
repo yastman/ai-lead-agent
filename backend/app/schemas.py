@@ -61,7 +61,7 @@ class AIClassification(BaseModel):
     summary: str = ""
     client_need: str = ""
     urgency: Literal["low", "medium", "high"] = "medium"
-    lead_type: Literal["hot", "warm", "cold"] = "warm"
+    solution_type: Literal["professional", "wireless", "consultation"] = "consultation"
     classification_reason: str = ""
     recommended_next_step: str = ""
 

@@ -15,7 +15,7 @@ class GoogleSheetsClient:
     def __init__(
         self,
         spreadsheet_id: str,
-        range_name: str = "Leads!A:U",
+        range_name: str = "Leads!A:X",
         service_account_email: str = "",
         private_key: str = "",
         key_file: str = "",

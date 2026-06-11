@@ -31,7 +31,7 @@ class FakeLiteLLMClient(LiteLLMClient):
             "summary": "Test summary",
             "client_need": "Test need",
             "urgency": "medium",
-            "lead_type": "warm",
+            "solution_type": "consultation",
             "classification_reason": "Test reason",
             "recommended_next_step": "Test next step",
         }

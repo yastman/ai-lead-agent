@@ -40,7 +40,7 @@ async def test_happy_path_calls_all_fakes(
     # Sheets received one row
     assert len(fake_sheets.appended_rows) == 1
     row = fake_sheets.appended_rows[0]
-    assert len(row) == 21  # exactly 21 columns (Leads!A:U)
+    assert len(row) == 24  # exactly 24 columns (Leads!A:X)
     # New structured budget + utm_medium columns are persisted
     assert row[7] == 3000.0  # budget_value
     assert row[8] == "USD"  # budget_currency
@@ -59,7 +59,7 @@ async def test_response_has_required_fields(
     assert result.lead_id
     assert result.request_id
     assert result.summary
-    assert result.lead_type in ("hot", "warm", "cold")
+    assert result.lead_type in ("professional", "wireless", "consultation")
     assert result.recommended_next_step
 
 

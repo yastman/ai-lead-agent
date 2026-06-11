@@ -32,7 +32,7 @@ async def test_ai_unavailable_uses_deterministic_fallback(
     result = await lead_service.process_lead(payload)
 
     # Should still return a valid classification from fallback
-    assert result.lead_type in ("hot", "warm", "cold")
+    assert result.lead_type in ("professional", "wireless", "consultation")
     assert result.summary
     assert result.lead_id
 
@@ -43,13 +43,13 @@ async def test_invalid_llm_json_uses_fallback(
     payload: LeadRequest,
     fake_llm,
 ) -> None:
-    # Return a dict that fails AIClassification validation (bad lead_type)
-    fake_llm.return_value = {"lead_type": "unknown_value", "summary": ""}
+    # Return a dict that fails AIClassification validation (bad solution_type)
+    fake_llm.return_value = {"solution_type": "unknown_value", "summary": ""}
 
     result = await lead_service.process_lead(payload)
 
     # Fallback kicks in — still returns valid lead_type
-    assert result.lead_type in ("hot", "warm", "cold")
+    assert result.lead_type in ("professional", "wireless", "consultation")
 
 
 @pytest.mark.anyio()
@@ -85,4 +85,4 @@ async def test_telegram_failure_does_not_block_lead_processing(
     # Telegram failed but lead was processed
     assert result.telegram_sent is False
     assert result.lead_id
-    assert result.lead_type in ("hot", "warm", "cold")
+    assert result.lead_type in ("professional", "wireless", "consultation")
