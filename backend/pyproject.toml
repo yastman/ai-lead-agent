@@ -19,7 +19,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest==9.0.3",
-    "anyio[trio]==4.9.0",
+    "anyio[trio]==4.13.0",
     "ruff==0.11.13",
 ]
 
