@@ -30,7 +30,7 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
     "autoprefixer": "^10.4.22",
-    "concurrently": "^10.0.3",
+    "concurrently": "^10.0.4",
     "jsdom": "^29.1.1",
     "markdownlint-cli": "^0.48.0",
     "postcss": "^8.5.6",
